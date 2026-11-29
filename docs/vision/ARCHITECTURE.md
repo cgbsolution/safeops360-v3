@@ -103,7 +103,7 @@ Auth header: `X-Vision-Device-Token: <token>` (header only — never a query par
 ```
 Codes are single-use, expire after 24 h, stored hashed. A used/expired/unknown code → 401 (uniform).
 
-### `POST /api/vision/edge/rotate` → `{ "deviceToken": "vgt_…" }` — replaces the token hash; the old token stops working immediately. The agent calls it when a heartbeat response says `rotateToken: true`.
+### `POST /api/vision/edge/rotate` → `{ "deviceToken": "vgt_…" }` — issues a new token. The token that authenticated the call stays valid for 10 minutes (`previousTokenHash`), so a gateway whose reply was lost can retry with the token it still holds; revoke and re-enrolment kill both at once. The agent calls it when a heartbeat response says `rotateToken: true`.
 
 ### `GET /api/vision/edge/config?have={version}`
 `200 {"unchanged": true, "version": N}` when `have` is current; else `200 {"version": N, "publishedAt": "…", "payload": {…}}`. Payload schema:
@@ -172,6 +172,18 @@ Fields: `meta` (JSON string) + `file`.
 Exactly one of `idempotencyKey` (event evidence) or `commandId` (snapshot / patrol frame). Checks, **in this order, before anything is written**: device token → `blurApplied === true` and non-empty `blurModelVersion` (else **422**, nothing stored) → kind/mime allow-list (KEYFRAME/KEYFRAME_ANNOTATED/THUMB/SNAPSHOT: image/jpeg|png|webp ≤ 3 MB; CLIP: video/mp4 or video/webm ≤ 20 MB) → SHA-256 of the received bytes equals `sha256` (else 422) → event/command belongs to this gateway. Only then `storage.upload_object(...)` and the `VisionEvidence` row. Re-upload of the same (event, kind, sha256) returns the existing id (idempotent). 200 → `{ "evidenceId": "…", "duplicate": false }`.
 
 ### `POST /api/vision/edge/commands/{id}/result` → `{ "status": "DONE" | "FAILED", "evidenceId": "…" | null, "error": null }`
+
+### Edge semantics (agreed with the Edge Agent build)
+
+- **Episodes are sent once, at close**, capped at `maxEpisodeSec` (60 s); a long violation is several consecutive episodes (`payload.episodeSeq`, `payload.continuesEpisode`) that the aggregator merges. PERSON_DOWN and SMOKE_FIRE close their first segment the moment it opens, so escalation is not delayed by the dwell of a long episode.
+- **Extra keys are allowed and ignored by unknown readers**: events may carry `payload.bindingId`, `episodeSeq`, `continuesEpisode`, `closeReason`, `severityHint` (VEHICLE_PERSON_PROXIMITY: `HIGH` below `params.highBelowM`), `laneConflict`; heartbeats may carry `capabilities.rules` (`{ruleCode: {state: AVAILABLE|UNAVAILABLE, reason}}`), `capabilities.classes`, `capabilities.clipCodec`, a top-level `license` summary and `cameras[].error`. The backend's edge schemas use `extra="ignore"`.
+- **Schedules**: `days` are ISO weekdays (1 = Monday … 7 = Sunday) in the plant timezone; a window that crosses midnight (`22:00–06:00`) belongs to the day it starts.
+- **Units**: `params.proximityPx` is in native stream pixels; EXIT_BLOCKED `params.overlapPct` is the share of the *zone's* area covered; PEDESTRIAN_OFF_WALKWAY accepts an optional `params.scopePolygon` (the area where walkway use is mandatory).
+- **`VisionCamera.nativeEventsJson`** (and the config `nativeEvents`): `{ "kind": "ONVIF" | "HIKVISION_ISAPI", "endpoint": "…", "credentialsRef": "<gateway-side stream table ref>", "channel": 1, "eventTypes": ["…"], "zoneId": null }`. NVR events arrive with `trackId: null`, `peakConfidence: null`, `framesCount: 0`, `source: "NVR_NATIVE"`, the vendor event in `payload.nativeEvent`, and no evidence.
+- **Evidence ordering**: the agent uploads evidence only after its event is acknowledged; 404/409 are retried, 422 is dead-lettered (never retried).
+- **Clips** are WebM/VP8 (libvpx, BSD) by default; H.264 only via hardware NVENC on the CUDA image. libx264 (GPL) is refused in code and blocked by the image build.
+- **Licence on the gateway**: each gateway mounts the site licence file (`EDGE_AGENT_LICENSE_FILE`). MISSING / INVALID behave as EXPIRED_LOCKED: detection continues and events queue locally; PERSON_DOWN, SMOKE_FIRE and heartbeats still go up; commands are answered FAILED.
+- **Install** (`dockerCommand` from `POST /gateways`): `docker run --rm -v safeops-edge:/data <image> enrol --api <backend> --code <code>`, then `docker run -d … -v safeops-edge:/data -v <licence>:/data/license/licence.lic:ro <image>`; `edge-agent/docker-compose.edge.yml` is the hardened alternative.
 
 ---
 

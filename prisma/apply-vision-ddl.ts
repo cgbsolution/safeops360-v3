@@ -375,6 +375,12 @@ const STATEMENTS: string[] = [
   // blurs whole person boxes, not just faces, where either flag is set.
   `ALTER TABLE "VisionCamera" ADD COLUMN IF NOT EXISTS "fullBodyBlur" BOOLEAN NOT NULL DEFAULT false`,
   `ALTER TABLE "VisionZone" ADD COLUMN IF NOT EXISTS "fullBodyBlur" BOOLEAN NOT NULL DEFAULT false`,
+  // Token rotation overlap: the token that authenticated a rotate stays valid for a
+  // short window, so a gateway whose rotate reply was lost is not locked out.
+  `ALTER TABLE "VisionGateway" ADD COLUMN IF NOT EXISTS "previousTokenHash" TEXT`,
+  `ALTER TABLE "VisionGateway" ADD COLUMN IF NOT EXISTS "previousTokenExpiresAt" TIMESTAMPTZ`,
+  `CREATE INDEX IF NOT EXISTS "VisionGateway_previousToken_idx" ON "VisionGateway" ("previousTokenHash")
+     WHERE "previousTokenHash" IS NOT NULL`,
 
   // ── pipeline additions ──
   // SeverityOverrideLog.source gains 'VISION_CONTEXT' (a camera finding whose PTW/LOTO
