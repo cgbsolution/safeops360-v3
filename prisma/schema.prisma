@@ -604,6 +604,14 @@ model Observation {
   // Coaching tasks that this observation triggered (Rule 6)
   coachingTasks CoachingTask[] @relation("CoachingFromObservation")
 
+  // ─── Provenance channel (SafeOps Vision) ─────────────────────────────
+  // Hand DDL prisma/apply-vision-ddl.ts is the schema of record (columns +
+  // the partial index "Observation_sourceChannel_idx"); mirrored here so the
+  // Prisma-reading list/detail pages can show the "Camera" source badge and
+  // filter on it. Vision writes 'CCTV_AI'; other channels are NULL.
+  sourceChannel     String?
+  visionCandidateId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -25,6 +25,7 @@ import { RelatedItems } from "@/components/observations/related-items";
 import { DerosterPanel, type DerosterStatus } from "@/components/observations/deroster-panel";
 import { TargetDateHistory } from "@/components/observations/target-date-history";
 import { getUserRoleCodes } from "@/lib/auth/permissions";
+import { ObservationVisionPanel } from "@/components/vision/observation-evidence";
 
 // Server-render wording only; the panel replaces these from the API, which is
 // the authority (services/observation_deroster.visible_status). A pending flag
@@ -99,6 +100,9 @@ export default async function ObservationDetailPage(
         triggeredTbtId: true,
         contributedToIncidentId: true,
         closureTriggers: true,
+        // SafeOps Vision provenance (CCTV_AI -> camera evidence panel)
+        sourceChannel: true,
+        visionCandidateId: true,
         // ─── SLA closure-date provenance + trail (spec §2.7: "not just
         //     stored, surfaced") ───
         targetDateSource: true,
@@ -303,6 +307,11 @@ export default async function ObservationDetailPage(
         breadcrumbs={[{ label: "Observations", href: "/observations" }, { label: o.number }]}
         action={
           <div className="flex items-center gap-2">
+            {o.sourceChannel === "CCTV_AI" && (
+              <Badge className="border-slate-200 bg-slate-100 text-slate-700" title="Raised by SafeOps Vision from a camera finding">
+                <Camera size={12} /> Camera
+              </Badge>
+            )}
             <Badge className={severityColor(o.severity)}>{o.severity}</Badge>
             {instance ? (
               <Badge className={instance.status === "COMPLETED" ? "bg-emerald-100 text-emerald-800 border-emerald-200" : instance.status === "REJECTED" ? "bg-rose-100 text-rose-800 border-rose-200" : "bg-blue-100 text-blue-800 border-blue-200"}>
@@ -515,6 +524,12 @@ export default async function ObservationDetailPage(
               )}
             </CardContent>
           </Card>
+
+          {/* Raised from a camera finding: keyframe + clip (signed, logged URLs),
+              the link back to the candidate and the context snapshot. */}
+          {o.sourceChannel === "CCTV_AI" && (
+            <ObservationVisionPanel observationId={o.id} candidateId={o.visionCandidateId} />
+          )}
 
           {/* The action owner's corrective-action narrative + the verifier's
               findings. Sits directly under the record details because on a

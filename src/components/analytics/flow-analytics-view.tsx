@@ -100,6 +100,8 @@ export const FLOW_UI: Record<string, { signalModule: string; breadcrumb: string 
   // The flow is over lockout EXECUTIONS; the register tab beside it is the
   // procedure library. Named for what the numbers count, not for the tab.
   loto: { signalModule: "LOTO", breadcrumb: "Lockout Records" },
+  // Over VisionCandidate: every camera finding, accepted or rejected.
+  vision: { signalModule: "VISION", breadcrumb: "SafeOps Vision" },
 };
 
 function findFlag(flags: DataQualityFlagDTO[], metric: string): DataQualityFlagDTO | undefined {

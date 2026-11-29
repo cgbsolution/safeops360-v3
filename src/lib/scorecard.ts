@@ -7,7 +7,7 @@
 import { backendFetch } from "@/lib/backend/fetch";
 
 export type Grain = "month" | "quarter";
-export type IndicatorUnit = "count" | "pct" | "rate" | "score";
+export type IndicatorUnit = "count" | "pct" | "rate" | "score" | "hours";
 export type Band = "leading" | "lagging";
 
 export interface ScorecardIndicator {
@@ -94,5 +94,8 @@ export function formatIndicator(value: unknown, unit: IndicatorUnit): string {
   if (Number.isNaN(n)) return "—";
   if (unit === "pct") return `${n}%`;
   if (unit === "rate" || unit === "score") return `${n}`;
+  // A duration (e.g. median camera-finding → review). Same null rule as above:
+  // no reviews means "cannot be computed", which renders as —, never "0 h".
+  if (unit === "hours") return `${Math.round(n * 10) / 10} h`;
   return n.toLocaleString("en-IN");
 }

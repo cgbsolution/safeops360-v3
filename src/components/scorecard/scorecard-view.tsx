@@ -87,7 +87,7 @@ function delta(
     return { direction: "flat" };
   }
   const diff = Math.round((Number(cur) - Number(prev)) * 100) / 100;
-  const suffix = ind.unit === "pct" ? "%" : "";
+  const suffix = ind.unit === "pct" ? "%" : ind.unit === "hours" ? " h" : "";
   const direction = diff > 0 ? "up" : diff < 0 ? "down" : "flat";
   return {
     value: `${diff > 0 ? "+" : diff < 0 ? "−" : "±"}${Math.abs(diff)}${suffix}`,

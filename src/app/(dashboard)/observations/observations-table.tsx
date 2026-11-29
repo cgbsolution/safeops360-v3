@@ -25,6 +25,8 @@ export interface ObservationRow {
   description: string;
   severity: string;
   status: string;
+  /** Provenance channel; 'CCTV_AI' = raised by SafeOps Vision from a camera finding. */
+  sourceChannel?: string | null;
   workflowStep: string;
   workflowColor: string;
   signals?: Signal[];
@@ -35,12 +37,20 @@ const columns: ColumnDef<ObservationRow>[] = [
     accessorKey: "number",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Number" />,
     cell: ({ row }) => (
-      <Link
-        href={`/observations/${row.original.id}`}
-        className="text-primary-700 font-mono text-xs hover:underline"
-      >
-        {row.original.number}
-      </Link>
+      <span className="whitespace-nowrap">
+        <Link
+          href={`/observations/${row.original.id}`}
+          className="text-primary-700 font-mono text-xs hover:underline"
+        >
+          {row.original.number}
+        </Link>
+        {/* CAMS "via X" chip style. */}
+        {row.original.sourceChannel === "CCTV_AI" && (
+          <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-slate-500" title="Raised by SafeOps Vision from a camera finding">
+            via Camera
+          </span>
+        )}
+      </span>
     ),
     size: 140,
     meta: { label: "Number" }
@@ -171,6 +181,7 @@ export function ObservationsTable({ data }: { data: ObservationRow[] }) {
           { header: "Description", value: (r) => r.description },
           { header: "Severity", value: (r) => r.severity },
           { header: "Status", value: (r) => humanize(r.status) },
+          { header: "Source", value: (r) => (r.sourceChannel === "CCTV_AI" ? "Camera" : "") },
           { header: "Workflow step", value: (r) => r.workflowStep }
         ]
       }}

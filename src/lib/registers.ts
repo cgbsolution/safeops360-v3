@@ -61,7 +61,8 @@ export type RegisterKey =
   | "training"
   | "audits"
   | "loto"
-  | "ptw";
+  | "ptw"
+  | "vision";
 
 export type RegisterSpec = {
   key: RegisterKey;
@@ -185,6 +186,34 @@ export const REGISTERS: Record<RegisterKey, RegisterSpec> = {
         },
       ],
     }),
+  },
+  vision: {
+    key: "vision",
+    title: "SafeOps Vision",
+    base: "/vision",
+    // FlowSpec "vision" over VisionCandidate (docs/vision/ARCHITECTURE.md §7).
+    flow: "vision",
+    signalsModule: "VISION",
+    permission: "VISION.READ",
+    section: "Operational Safety",
+    // Overview is the default pane; the Review Queue is the register (the
+    // candidates waiting for a decision). Analytics and Signals are the shared
+    // Tier-2 panes. The set-up screens keep their own routes (detail pages,
+    // the zone editor) and sit in the same strip so the module reads as one
+    // workspace. Vision is ungated by licence: no route-map entry, the gates
+    // are VISION.* permissions and the per-plant enable switch.
+    defaultTab: "overview",
+    tabs: [
+      { key: "overview", label: "Overview", href: "/vision" },
+      { key: "register", label: "Review Queue", href: "/vision?tab=register" },
+      { key: "analytics", label: "Analytics", href: "/vision?tab=analytics" },
+      { key: "signals", label: "Signals", href: "/vision?tab=signals" },
+      { key: "performance", label: "Rule Performance", href: "/vision/performance", crossRoute: true },
+      { key: "patrol", label: "Safety Walk", href: "/vision/patrol", crossRoute: true },
+      { key: "cameras", label: "Cameras", href: "/vision/cameras", crossRoute: true },
+      { key: "gateways", label: "Gateways", href: "/vision/gateways", crossRoute: true },
+      { key: "settings", label: "Privacy & Settings", href: "/vision/settings", crossRoute: true },
+    ],
   },
   hira: {
     key: "hira",
@@ -326,6 +355,7 @@ export const ANALYTICS_REGISTERS: RegisterKey[] = [
   "incidents",
   "ptw",
   "loto",
+  "vision",
   "hira",
   "eai",
   "risk-register",

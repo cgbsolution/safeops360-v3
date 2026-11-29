@@ -34,7 +34,7 @@ const SCOPE_LABELS: Record<string, string> = {
 };
 
 export default async function ObservationsPage(props: {
-  searchParams: Promise<{ tab?: string; status?: string; insight?: string; cat?: string; area?: string; plantId?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; insight?: string; cat?: string; area?: string; plantId?: string; source?: string }>;
 }) {
   const searchParams = await props.searchParams;
 
@@ -72,16 +72,30 @@ export default async function ObservationsPage(props: {
     buildObservationListWhere(userId),
     getReadScope(userId, "OBSERVATION.READ")
   ]);
+  // Source filter ("Camera" = raised by SafeOps Vision, sourceChannel CCTV_AI).
+  // Other channels are NULL, so the only filter value today is CCTV_AI.
+  const source = searchParams.source === "CCTV_AI" ? "CCTV_AI" : null;
+  const sourceWhere = source ? { AND: [scopeWhere, { sourceChannel: source }] } : scopeWhere;
   const where = {
-    ...scopeWhere,
+    ...sourceWhere,
     ...(searchParams.status ? { status: searchParams.status as any } : {})
+  };
+  // Filter links keep the other dimension (status <-> source).
+  const filterHref = (next: { status?: string | null; source?: string | null }) => {
+    const q = new URLSearchParams();
+    const st = next.status !== undefined ? next.status : searchParams.status ?? null;
+    const so = next.source !== undefined ? next.source : source;
+    if (st) q.set("status", st);
+    if (so) q.set("source", so);
+    const qs = q.toString();
+    return `/observations${qs ? `?${qs}` : ""}`;
   };
 
   // findMany and groupBy are independent — fire them in parallel. Slim
   // the include payload to just the fields we render in the table. The
   // deterministic insight layer degrades to an empty bundle if the backend
   // is unavailable, so it never blocks the list.
-  const [observations, counts, catAreaGroups, insights, weeklyView] = await Promise.all([
+  const [observations, counts, catAreaGroups, insights, weeklyView, cameraCount] = await Promise.all([
     prisma.observation.findMany({
       where,
       select: {
@@ -93,6 +107,7 @@ export default async function ObservationsPage(props: {
         description: true,
         severity: true,
         status: true,
+        sourceChannel: true,
         plant: { select: { name: true } },
         area: { select: { id: true, name: true } }
       },
@@ -104,7 +119,7 @@ export default async function ObservationsPage(props: {
     }),
     prisma.observation.groupBy({
       by: ["status"],
-      where: scopeWhere,
+      where: sourceWhere,
       _count: true
     }),
     // Part 4 — category × area breakdown of the OPEN backlog. One grouped
@@ -117,7 +132,9 @@ export default async function ObservationsPage(props: {
     fetchInsights("observation"),
     // Weekly Insight Engine view (hero + secondary row lifecycle). Tolerant —
     // degrades to an empty view (e.g. before the InsightSnapshot table is applied).
-    fetchWeeklyInsights("observation")
+    fetchWeeklyInsights("observation"),
+    // Count for the "Camera" source tab (same scope; ignores the status filter).
+    prisma.observation.count({ where: { AND: [scopeWhere, { sourceChannel: "CCTV_AI" }] } }).catch(() => 0)
   ]);
 
   const ids = observations.map((o) => o.id);
@@ -150,6 +167,7 @@ export default async function ObservationsPage(props: {
       description: o.description,
       severity: o.severity,
       status: o.status,
+      sourceChannel: o.sourceChannel ?? null,
       workflowStep,
       workflowColor,
       signals: insights.signalsByRecord.get(o.id) ?? []
@@ -422,11 +440,17 @@ export default async function ObservationsPage(props: {
       )}
 
       <FilterTabsList label="Status" className="mb-4">
-        <FilterTab href="/observations" label="All" count={total} active={!searchParams.status} />
-        <FilterTab href="/observations?status=OPEN" label="Open" count={statusCounts.OPEN ?? 0} active={searchParams.status === "OPEN"} />
-        <FilterTab href="/observations?status=ASSIGNED" label="Assigned" count={statusCounts.ASSIGNED ?? 0} active={searchParams.status === "ASSIGNED"} />
-        <FilterTab href="/observations?status=IN_PROGRESS" label="In Progress" count={statusCounts.IN_PROGRESS ?? 0} active={searchParams.status === "IN_PROGRESS"} />
-        <FilterTab href="/observations?status=CLOSED" label="Closed" count={statusCounts.CLOSED ?? 0} active={searchParams.status === "CLOSED"} />
+        <FilterTab href={filterHref({ status: null })} label="All" count={total} active={!searchParams.status} />
+        <FilterTab href={filterHref({ status: "OPEN" })} label="Open" count={statusCounts.OPEN ?? 0} active={searchParams.status === "OPEN"} />
+        <FilterTab href={filterHref({ status: "ASSIGNED" })} label="Assigned" count={statusCounts.ASSIGNED ?? 0} active={searchParams.status === "ASSIGNED"} />
+        <FilterTab href={filterHref({ status: "IN_PROGRESS" })} label="In Progress" count={statusCounts.IN_PROGRESS ?? 0} active={searchParams.status === "IN_PROGRESS"} />
+        <FilterTab href={filterHref({ status: "CLOSED" })} label="Closed" count={statusCounts.CLOSED ?? 0} active={searchParams.status === "CLOSED"} />
+      </FilterTabsList>
+
+      {/* Source: observations raised from a camera finding (SafeOps Vision). */}
+      <FilterTabsList label="Source" className="mb-4">
+        <FilterTab href={filterHref({ source: null })} label="All sources" active={!source} />
+        <FilterTab href={filterHref({ source: "CCTV_AI" })} label="Camera" count={cameraCount} active={source === "CCTV_AI"} />
       </FilterTabsList>
 
       <ObservationsTable data={visibleRows} />

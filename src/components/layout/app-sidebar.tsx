@@ -79,6 +79,7 @@ import {
   MessageSquareText,
   FolderCog,
   Plug,
+  Cctv,
 } from "lucide-react";
 import { usePermissions } from "@/components/auth/can";
 import { useLicence } from "@/components/licensing/licence-provider";
@@ -215,6 +216,10 @@ const SECTIONS: NavSection[] = [
       // One entry, not two: the lockout register is the "Lockout Records" tab
       // of this workspace (see @/lib/registers).
       { href: "/loto", label: "LOTO — Lockout/Tagout", icon: Lock, permission: "LOTO.READ" },
+      // Camera findings → reviewable candidates → Safety Observations. Not
+      // licence-gated (no route-map entry): VISION.READ plus the per-plant
+      // enable switch are the gates (docs/vision/ARCHITECTURE.md §2).
+      { href: "/vision", label: "SafeOps Vision", icon: Cctv, permission: "VISION.READ" },
       // "FLRA" is jargon the shop floor does not read on sight; the module is
       // labelled in plain language everywhere user-facing (@/lib/flra/terminology).
       // Route, permission key and schema keep the original term.

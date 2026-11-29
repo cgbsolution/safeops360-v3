@@ -39,7 +39,7 @@ const CLASSES = [
 // or the reader cannot tell "nothing found" from "not covered".
 const MODULES = [
   "INCIDENT", "OBSERVATION", "NEAR_MISS", "CAPA", "PTW",
-  "HIRA", "CAMS_AUDIT", "MOC", "TRAINING", "LOTO", "PLATFORM",
+  "HIRA", "CAMS_AUDIT", "MOC", "TRAINING", "LOTO", "VISION", "PLATFORM",
 ];
 
 function Tile({
