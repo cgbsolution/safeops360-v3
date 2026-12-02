@@ -742,7 +742,7 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
             aria-label="Select all pending for bulk reject"
           />
           <span className="text-xs text-slate-500">
-            {list.data ? `${items.length}${list.data.total != null ? ` of ${list.data.total}` : ""}` : "…"}
+            {list.data ? `${items.length}${only ? ` of ${only.size}` : list.data.total != null ? ` of ${list.data.total}` : ""}` : "…"}
           </span>
           {canReview && checked.size ? (
             <Button size="sm" variant="destructive" className="ml-auto h-7 text-xs" onClick={() => setBulkOpen(true)}>
