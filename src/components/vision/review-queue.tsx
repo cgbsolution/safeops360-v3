@@ -430,6 +430,9 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
   const age = params.get("age") || null;
   const range = params.get("range") || null;
   const q = params.get("q") || "";
+  // `ids` narrows the list to given findings (e.g. the ones from an analysed video); `select` opens one of them.
+  const idsParam = params.get("ids") || "";
+  const only = React.useMemo(() => (idsParam ? new Set(idsParam.split(",").filter(Boolean)) : null), [idsParam]);
   const [search, setSearch] = React.useState(q);
   React.useEffect(() => setSearch(q), [q]);
 
@@ -469,14 +472,14 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
   const items = React.useMemo(() => {
     const seen = new Set<string>();
     const all = [...(list.data?.items ?? []), ...more].filter((c) => {
-      if (!c?.id || seen.has(c.id) || decided.has(c.id)) return false;
+      if (!c?.id || seen.has(c.id) || decided.has(c.id) || (only && !only.has(c.id))) return false;
       seen.add(c.id);
       return true;
     });
     return sortQueue(all);
-  }, [list.data, more, decided]);
+  }, [list.data, more, decided, only]);
 
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [selectedId, setSelectedId] = React.useState<string | null>(() => params.get("select"));
   const [lastIndex, setLastIndex] = React.useState(0);
   let index = items.findIndex((c) => c.id === selectedId);
   if (index < 0 && items.length) index = Math.min(lastIndex, items.length - 1);
@@ -699,14 +702,24 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
           <Search size={14} />
         </Button>
       </form>
-      {status || ruleCode || cameraId || flag || age || range || q ? (
+      {status || ruleCode || cameraId || flag || age || range || q || only ? (
         <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-600">
+          {only ? (
+            <Badge className="border-violet-200 bg-violet-50 text-violet-800">
+              From a video · {only.size} finding{only.size === 1 ? "" : "s"}
+            </Badge>
+          ) : null}
+          {cameraId ? (
+            <Badge className="border-slate-200 bg-slate-100 text-slate-700">
+              {items.find((c) => c.cameraId === cameraId)?.cameraName ?? "One camera"}
+            </Badge>
+          ) : null}
           {status ? <Badge className="border-slate-200 bg-slate-100 text-slate-700">{label(status)}</Badge> : null}
           {ruleCode ? <Badge className="border-slate-200 bg-slate-100 text-slate-700">{label(ruleCode)}</Badge> : null}
           {age ? <Badge className="border-slate-200 bg-slate-100 text-slate-700">Age {age}</Badge> : null}
           {range === "today" ? <Badge className="border-slate-200 bg-slate-100 text-slate-700">Today</Badge> : null}
           {flag ? <Badge className="border-slate-200 bg-slate-100 text-slate-700">{label(flag)}</Badge> : null}
-          <Button size="sm" variant="link" className="h-auto p-0 text-[11px]" onClick={() => setParams({ status: null, ruleCode: null, cameraId: null, flag: null, age: null, range: null, q: null, severity: null, areaId: null })}>
+          <Button size="sm" variant="link" className="h-auto p-0 text-[11px]" onClick={() => setParams({ status: null, ruleCode: null, cameraId: null, flag: null, age: null, range: null, q: null, severity: null, areaId: null, ids: null, select: null })}>
             Clear filters
           </Button>
         </div>

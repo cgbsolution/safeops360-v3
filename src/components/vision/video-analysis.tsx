@@ -230,6 +230,16 @@ export function AnalyseVideoDialog({
     ? ` ${failed.length} snapshot${failed.length === 1 ? "" : "s"} could not be checked (${failed[0].error || "the safety check was unavailable"}); try again later.`
     : "";
   const cam = usable.find((c) => c.id === cameraId);
+  // The Review Queue opened on exactly this video's findings (and on `select`, when given).
+  const foundIds = runs.flatMap((r) => (r.candidates ?? []).map((c) => c.id));
+  const queueHref = (select?: string) => {
+    const q = new URLSearchParams({ tab: "register" });
+    if (cam?.plantId) q.set("plant", cam.plantId);
+    if (cameraId) q.set("cameraId", cameraId);
+    if (foundIds.length) q.set("ids", foundIds.join(","));
+    if (select) q.set("select", select);
+    return `/vision?${q.toString()}`;
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
@@ -402,7 +412,7 @@ export function AnalyseVideoDialog({
                         <div key={c.id} className="mt-1 flex items-center gap-2 text-sm">
                           <SeverityBadge severity={c.severity} className="px-1.5 py-0 text-[10px]" />
                           <span className="min-w-0 flex-1 truncate text-slate-900">{c.draftTitle ?? c.ruleName ?? "Finding"}</span>
-                          <TextLink href={`/vision/candidates/${c.id}`} className="text-xs">
+                          <TextLink href={queueHref(c.id)} className="text-xs">
                             {c.number}
                           </TextLink>
                         </div>
@@ -421,9 +431,11 @@ export function AnalyseVideoDialog({
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
-              <Button asChild>
-                <Link href="/vision?tab=register">Open the Review Queue</Link>
-              </Button>
+              {found ? (
+                <Button asChild>
+                  <Link href={queueHref(foundIds[0])}>Open the Review Queue</Link>
+                </Button>
+              ) : null}
             </>
           ) : phase === "review" || phase === "sending" ? (
             <>
