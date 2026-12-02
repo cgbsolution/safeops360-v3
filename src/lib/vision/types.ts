@@ -747,8 +747,18 @@ export interface PatrolRun {
   findingsCount: number;
   candidateIds: string[];
   error: string | null;
+  summary?: string | null;
+  /** Set when the frame came from a video uploaded in the portal ("Analyse a video"). */
+  videoName?: string | null;
+  /** Seconds into that video. */
+  videoAt?: number | null;
   requestedAt: string;
   completedAt: string | null;
+}
+
+export interface VideoAnalysisResult {
+  runs: PatrolRun[];
+  framesPerHour: number;
 }
 
 export interface PatrolRunDetail extends PatrolRun {

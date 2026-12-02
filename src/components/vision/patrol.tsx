@@ -6,7 +6,7 @@
 // Without enrichment patrol is disabled and the screen says why.
 
 import * as React from "react";
-import { Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Film, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,6 +23,7 @@ import type { Camera, PatrolRun, PatrolRunDetail, PatrolSchedule, PlantOption, P
 import { EvidenceImage } from "./evidence";
 import { PlantPicker, ReasonDialog } from "./controls";
 import { useAsync, usePlantParam, useVisionCapabilities } from "./use-vision";
+import { AnalyseVideoDialog } from "./video-analysis";
 import { AccessNote, CandidateStatusBadge, EmptyState, ErrorBox, Loading, NoticeBox, Section, SeverityBadge, TextLink } from "./ui";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -157,7 +158,7 @@ export function PatrolRunGallery({ run }: { run: PatrolRunDetail }) {
         <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Frame</div>
         <EvidenceImage evidenceId={run.frameEvidenceId} alt="Blurred patrol frame" emptyText={run.status === "REQUESTED" ? "Waiting for the gateway to send the frame" : "No frame received"} />
         <div className="mt-1 text-[11px] text-slate-500">
-          {run.cameraName ?? "Camera"} · {label(run.trigger)} · requested {fmtDateTime(run.requestedAt)}
+          {run.cameraName ?? "Camera"} · {runSource(run)} · requested {fmtDateTime(run.requestedAt)}
           {run.error ? <span className="text-rose-700"> · {run.error}</span> : null}
         </div>
       </div>
@@ -191,6 +192,13 @@ export function PatrolRunGallery({ run }: { run: PatrolRunDetail }) {
   );
 }
 
+/** "Video · site.mp4 at 0:04.2" for a frame from an uploaded video, else Scheduled / Manual. */
+export function runSource(r: PatrolRun): string {
+  if (!r.videoName) return label(r.trigger);
+  const at = r.videoAt != null ? ` at ${Math.floor(r.videoAt / 60)}:${(r.videoAt % 60).toFixed(1).padStart(4, "0")}` : "";
+  return `Video · ${r.videoName}${at}`;
+}
+
 export function PatrolScreen({ plants, defaultPlantId }: { plants: PlantOption[]; defaultPlantId: string | null }) {
   const [plantId, setPlant] = usePlantParam(defaultPlantId);
   const caps = useVisionCapabilities(plantId);
@@ -210,12 +218,14 @@ export function PatrolScreen({ plants, defaultPlantId }: { plants: PlantOption[]
   const [deleting, setDeleting] = React.useState<PatrolSchedule | null>(null);
   const [runCam, setRunCam] = React.useState("");
   const [msg, setMsg] = React.useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [videoOpen, setVideoOpen] = React.useState(false);
 
   if (caps.loaded && !caps.can("VISION.READ")) return <AccessNote>You need VISION.READ at this plant.</AccessNote>;
   const eff = effectivePlant((ps.data ?? []).find((p) => p.plantId === plantId) ?? null, settings.data?.s ?? null);
   // Only once both lookups have answered — a half-loaded page must not flash "requires enrichment".
   const blocker = ps.data !== null && settings.data !== null ? patrolBlocker(eff) : null;
   const manage = caps.can("VISION_PATROL.MANAGE");
+  const video = (manage || caps.can("VISION.REVIEW")) && !blocker;
   const camName = new Map((cams.data ?? []).map((c) => [c.id, c.name]));
   const runNow = async (cameraId: string) => {
     setMsg(null);
@@ -236,8 +246,15 @@ export function PatrolScreen({ plants, defaultPlantId }: { plants: PlantOption[]
         <Button variant="outline" size="sm" onClick={runs.reload} disabled={runs.loading}>
           <RefreshCw size={14} className={cn("mr-1.5", runs.loading && "animate-spin")} /> Refresh
         </Button>
-        {manage && !blocker ? (
+        {video || (manage && !blocker) ? (
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {video ? (
+              <Button size="sm" variant="outline" onClick={() => setVideoOpen(true)} disabled={!(cams.data ?? []).length}>
+                <Film size={14} /> Analyse a video
+              </Button>
+            ) : null}
+            {manage ? (
+            <>
             <Select value={runCam} onValueChange={setRunCam} className="h-9 w-56" aria-label="Camera to walk now" placeholder="Camera">
               <SelectItem value="" disabled>
                 Camera
@@ -254,6 +271,8 @@ export function PatrolScreen({ plants, defaultPlantId }: { plants: PlantOption[]
             <Button size="sm" onClick={() => setDialog({ initial: null })} disabled={!(cams.data ?? []).length}>
               <Plus size={14} /> New schedule
             </Button>
+            </>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -334,7 +353,7 @@ export function PatrolScreen({ plants, defaultPlantId }: { plants: PlantOption[]
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-slate-900">{r.cameraName ?? camName.get(r.cameraId) ?? "Camera"}</span>
                       <span className="block text-[11px] text-slate-500">
-                        {fmtDateTime(r.requestedAt)} · {label(r.trigger)}
+                        {fmtDateTime(r.requestedAt)} · {runSource(r)}
                       </span>
                     </span>
                     <Badge className={RUN_TONE[r.status] ?? "border-amber-200 bg-amber-50 text-amber-800"}>{label(r.status)}</Badge>
@@ -358,6 +377,15 @@ export function PatrolScreen({ plants, defaultPlantId }: { plants: PlantOption[]
         </Section>
       </div>
 
+      <AnalyseVideoDialog
+        open={videoOpen}
+        onOpenChange={setVideoOpen}
+        cameras={cams.data ?? []}
+        onSent={() => {
+          setMsg({ tone: "good", text: "Video snapshots sent. Their findings appear here and in the Review Queue in 1–2 minutes." });
+          runs.reload();
+        }}
+      />
       <ScheduleDialog
         open={!!dialog}
         onOpenChange={(o) => !o && setDialog(null)}

@@ -7,7 +7,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Camera as CameraIcon, ImageOff, PencilLine, Plus, RefreshCw, Shapes, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Camera as CameraIcon, Film, ImageOff, PencilLine, Plus, RefreshCw, Shapes, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import { zoneTone, zoneTypeLabel } from "@/lib/vision/rules";
 import type { AreaOption, Camera, CameraDetail, CameraInput, EquipmentOption, Gateway, PlantOption, Zone } from "@/lib/vision/types";
 import { Combobox, MultiCombobox, PlantPicker, ReasonDialog } from "./controls";
 import { useAsync, usePlantParam, useUrlParams, useVisionCapabilities } from "./use-vision";
+import { AnalyseVideoDialog } from "./video-analysis";
 import {
   AccessNote,
   CameraStatusBadge,
@@ -369,6 +370,7 @@ export function CameraDetailView({
   onSnapshot,
   onRemove,
   snapshotNote,
+  onVideo,
 }: {
   cam: CameraDetail;
   equipment: EquipmentOption[];
@@ -376,6 +378,7 @@ export function CameraDetailView({
   onSnapshot?: (() => void) | null;
   onRemove?: (() => void) | null;
   snapshotNote?: string | null;
+  onVideo?: (() => void) | null;
 }) {
   const eqNames = new Map(equipment.map((e) => [e.id, e]));
   for (const e of cam.equipment ?? []) if (!eqNames.has(e.id)) eqNames.set(e.id, { id: e.id, code: e.code ?? "", name: e.name, plantId: cam.plantId });
@@ -405,6 +408,11 @@ export function CameraDetailView({
           {onSnapshot ? (
             <Button size="sm" variant="outline" onClick={onSnapshot}>
               <CameraIcon size={14} /> Request snapshot
+            </Button>
+          ) : null}
+          {onVideo ? (
+            <Button size="sm" variant="outline" onClick={onVideo}>
+              <Film size={14} /> Analyse a video
             </Button>
           ) : null}
           {onEdit ? (
@@ -547,7 +555,9 @@ export function CameraDetailScreen({ cameraId, equipment }: { cameraId: string; 
   const [removeOpen, setRemoveOpen] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [videoOpen, setVideoOpen] = React.useState(false);
   const configure = caps.can("VISION.CONFIGURE");
+  const video = caps.can("VISION.REVIEW") || caps.can("VISION_PATROL.MANAGE");
 
   if (cam.error && !cam.data) return <ErrorBox error={cam.error} />;
   if (!cam.data) return <Loading label="Loading the camera…" />;
@@ -561,6 +571,7 @@ export function CameraDetailScreen({ cameraId, equipment }: { cameraId: string; 
         snapshotNote={note}
         onEdit={configure ? () => setEditOpen(true) : null}
         onRemove={configure ? () => setRemoveOpen(true) : null}
+        onVideo={video && c.active !== false ? () => setVideoOpen(true) : null}
         onSnapshot={
           configure
             ? async () => {
@@ -575,6 +586,7 @@ export function CameraDetailScreen({ cameraId, equipment }: { cameraId: string; 
             : null
         }
       />
+      <AnalyseVideoDialog open={videoOpen} onOpenChange={setVideoOpen} cameras={[c]} defaultCameraId={c.id} onSent={() => cam.reload()} />
       <CameraFormDialog
         open={editOpen}
         onOpenChange={setEditOpen}

@@ -13,3 +13,6 @@ dist/
 next-env.d.ts
 .idea
 .vscode
+
+# onnxruntime-web files copied from node_modules by scripts/copy-ort.cjs
+/public/vendor/ort/

@@ -29,6 +29,7 @@ import type {
   PatrolRunDetail,
   PatrolSchedule,
   PerformanceReport,
+  VideoAnalysisResult,
   PlantSettings,
   ReviewBody,
   RuleBinding,
@@ -260,6 +261,22 @@ export const visionApi = {
   patrolRun: (id: string) => get<PatrolRunDetail>(`/patrol/runs/${encodeURIComponent(id)}`, "Could not load the patrol run"),
   patrolRunNow: (cameraId: string) =>
     send<PatrolRun>("POST", `/patrol/run-now/${encodeURIComponent(cameraId)}`, {}, "Could not start a patrol run"),
+  /** "Analyse a video": frames already face-blurred in this browser, read on the virtual safety walk. */
+  analyseVideo: async (
+    cameraId: string,
+    frames: { jpeg: Blob; at: number }[],
+    meta: { clipName: string; blurModelVersion: string; recordedAt?: string | null }
+  ) => {
+    const form = new FormData();
+    frames.forEach((f, i) => form.append("frames", f.jpeg, `frame-${i + 1}.jpg`));
+    form.append("offsets", JSON.stringify(frames.map((f) => Math.round(f.at * 100) / 100)));
+    form.append("clipName", meta.clipName);
+    form.append("blurModelVersion", meta.blurModelVersion);
+    form.append("facesBlurred", "true");
+    if (meta.recordedAt) form.append("recordedAt", meta.recordedAt);
+    const res = await fetch(`/api/vision/cameras/${encodeURIComponent(cameraId)}/video-frames`, { method: "POST", body: form, cache: "no-store" });
+    return parse<VideoAnalysisResult>(res, "Could not send the video frames");
+  },
 
   accessLog: (q: { evidenceId?: string | null; userId?: string | null; from?: string | null; to?: string | null }) =>
     get<AccessLogEntry[] | Paged<AccessLogEntry>>(`/access-log${qs(q)}`, "Could not load the access log").then(itemsOf),
