@@ -97,12 +97,15 @@ export function PlantSettingsForm({
     setError(null);
     setSaved(null);
     try {
+      // Retention needs VISION_PRIVACY.ADMIN, and null clears the override: send it only when it changed.
+      const accepted = optInt(f.accepted);
+      const rejected = optInt(f.rejected);
       await visionApi.putPlantSettings(plantId, {
         enabled: f.enabled,
         enrichmentEnabled: fromTri(f.enrichment),
         patrolEnabled: fromTri(f.patrol),
-        retentionDaysAccepted: optInt(f.accepted),
-        retentionDaysRejected: optInt(f.rejected),
+        ...(accepted !== (row?.retentionDaysAccepted ?? null) ? { retentionDaysAccepted: accepted } : {}),
+        ...(rejected !== (row?.retentionDaysRejected ?? null) ? { retentionDaysRejected: rejected } : {}),
         serviceUserId: f.serviceUserId,
         escalationRoles: f.roles.length ? f.roles : null,
       });

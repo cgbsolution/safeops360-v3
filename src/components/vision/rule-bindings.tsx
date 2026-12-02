@@ -79,8 +79,6 @@ interface FormState {
   days: number[];
   windows: { start: string; end: string }[];
   requiredPpe: string[];
-  autoPromoteThreshold: string;
-  autoPromoteMinReviews: string;
 }
 
 const CAMERA_WIDE = "__camera__";
@@ -101,8 +99,6 @@ function formFrom(b: RuleBinding | null, zoneId: string): FormState {
     days: s?.days ?? [1, 2, 3, 4, 5, 6, 7],
     windows: s?.windows?.length ? s.windows : [{ start: "06:00", end: "22:00" }],
     requiredPpe: b?.requiredPpe ?? [],
-    autoPromoteThreshold: String(b?.autoPromoteThreshold ?? 0.9),
-    autoPromoteMinReviews: String(b?.autoPromoteMinReviews ?? 50),
   };
 }
 
@@ -160,9 +156,6 @@ function BindingDialog({
       severityOverride: (f.severityOverride || null) as Severity | null,
       activeScheduleJson: schedule,
       requiredPpe: PPE_RULES.has(rule.code) ? f.requiredPpe : null,
-      ...(rule.autoPromoteEligible
-        ? { autoPromoteThreshold: toNum(f.autoPromoteThreshold) ?? 0.9, autoPromoteMinReviews: toNum(f.autoPromoteMinReviews) ?? 50 }
-        : {}),
     };
     const v = validateBindingInput(body);
     if (!existing && takenTargets.has(f.zoneId)) v.push("This rule is already enabled on that target; edit the existing binding instead.");
@@ -284,17 +277,10 @@ function BindingDialog({
             </div>
           ) : null}
           {rule.autoPromoteEligible ? (
-            <>
-              <div className="space-y-1.5">
-                <Label htmlFor="b-apt">Auto-promote precision threshold</Label>
-                <Input id="b-apt" type="number" step="0.01" min={0.5} max={1} value={f.autoPromoteThreshold} onChange={(e) => set("autoPromoteThreshold", e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="b-apn">Minimum reviews before auto-promote</Label>
-                <Input id="b-apn" type="number" step="1" min={1} value={f.autoPromoteMinReviews} onChange={(e) => set("autoPromoteMinReviews", e.target.value)} />
-              </div>
-              <p className="text-[11px] text-slate-500 sm:col-span-2">Switching auto-promote on, off or resuming it is done in Rule Performance (VISION_PERFORMANCE.ADMIN, with an audited reason).</p>
-            </>
+            <p className="text-[11px] text-slate-500 sm:col-span-2">
+              Auto-promote needs {Math.round((existing?.autoPromoteThreshold ?? 0.9) * 100)}% precision over at least {existing?.autoPromoteMinReviews ?? 50} reviews.
+              Switching it on, off or resuming it is done in Rule Performance (VISION_PERFORMANCE.ADMIN, with an audited reason).
+            </p>
           ) : null}
         </div>
         {issues.length ? (

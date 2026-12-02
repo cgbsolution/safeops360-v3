@@ -142,6 +142,34 @@ export function ReasonDialog({
 
 export type ComboOption = { value: string; label: string; hint?: string | null; group?: string | null; disabled?: boolean };
 
+/**
+ * Popover state for a list that may sit inside a modal dialog. Rendered on document.body, the list is
+ * outside the dialog's modal layer, so it ignores the mouse and keyboard; `host` puts it inside instead.
+ */
+function useDialogPopover() {
+  const [open, setOpen] = React.useState(false);
+  const [host, setHost] = React.useState<HTMLElement | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const onOpenChange = (o: boolean) => {
+    if (o) setHost(triggerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null);
+    setOpen(o);
+  };
+  // Escape closes only the list. The dialog uses another copy of the Radix layer code, doesn't know the
+  // list is above it, and would close too, losing unsaved edits. Window capture runs before its listener.
+  React.useEffect(() => {
+    if (!open || !host) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, host]);
+  return { open, setOpen, onOpenChange, triggerRef, host };
+}
+
 /** Single-select combobox (Popover + Command), the hazard-combobox pattern. */
 export function Combobox({
   options,
@@ -168,7 +196,7 @@ export function Combobox({
   allowClear?: boolean;
   id?: string;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const { open, onOpenChange, setOpen, triggerRef, host } = useDialogPopover();
   const current = options.find((o) => o.value === value) ?? null;
   const groups = React.useMemo(() => {
     const m = new Map<string, ComboOption[]>();
@@ -179,9 +207,10 @@ export function Combobox({
     return Array.from(m.entries());
   }, [options]);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
+          ref={triggerRef}
           id={id}
           type="button"
           variant="outline"
@@ -201,7 +230,7 @@ export function Combobox({
           {loading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin opacity-50" /> : <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0">
+      <PopoverContent container={host} align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>
@@ -269,13 +298,14 @@ export function MultiCombobox({
   disabled?: boolean;
   className?: string;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const { open, onOpenChange, triggerRef, host } = useDialogPopover();
   const set = new Set(values);
   const names = options.filter((o) => set.has(o.value)).map((o) => o.label);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           variant="outline"
           role="combobox"
@@ -289,7 +319,7 @@ export function MultiCombobox({
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0">
+      <PopoverContent container={host} align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[18rem] p-0">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>

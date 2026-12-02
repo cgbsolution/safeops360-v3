@@ -108,6 +108,54 @@ const get = <T>(path: string, fallback: string) => visionRequest<T>(path, { fall
 const send = <T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body: unknown, fallback: string) =>
   visionRequest<T>(path, { method, body, fallback });
 
+// ── field names ──
+// The backend (routers/vision_admin.py, schemas/vision.py) names some fields differently from types.ts
+// and rejects unknown ones (extra="forbid"). Translate here so the screens keep using types.ts.
+type Raw = Record<string, any>;
+
+function fromVersion(v: Raw): ConfigVersion {
+  return { ...v, payloadHash: v.payloadHash ?? v.hash ?? null, diffJson: v.diffJson ?? v.diff ?? null } as ConfigVersion;
+}
+function fromBinding(b: Raw): RuleBinding {
+  return { ...b, activeScheduleJson: b.activeScheduleJson ?? b.activeSchedule ?? null, paramsJson: b.paramsJson ?? b.params ?? null } as RuleBinding;
+}
+/** Auto-promote thresholds and rolling stats are read-only: no endpoint accepts them. */
+function toBinding(b: Partial<BindingInput>): Raw {
+  const { activeScheduleJson, paramsJson, autoPromoteEnabled, autoPromoteThreshold, autoPromoteMinReviews, rolling30Precision, rolling30Reviewed, ...rest } = b as Raw;
+  return {
+    ...rest,
+    ...(activeScheduleJson !== undefined ? { activeSchedule: activeScheduleJson } : {}),
+    ...(paramsJson !== undefined ? { params: paramsJson } : {}),
+  };
+}
+function fromCamera<T extends Camera>(c: Raw): T {
+  return {
+    ...c,
+    calibrationJson: c.calibrationJson ?? c.calibration ?? null,
+    snapshotUrl: c.snapshotUrl ?? c.snapshot?.url ?? null,
+    snapshotUrlExpiresAt: c.snapshotUrlExpiresAt ?? c.snapshot?.expiresAt ?? null,
+    ...(Array.isArray(c.bindings) ? { bindings: c.bindings.map(fromBinding) } : {}),
+  } as unknown as T;
+}
+function toCamera(c: Raw): Raw {
+  const { calibrationJson, ...rest } = c;
+  return { ...rest, ...(calibrationJson !== undefined ? { calibration: calibrationJson } : {}) };
+}
+function fromGateway(g: Raw): GatewayDetail {
+  return {
+    ...g,
+    hardwareJson: g.hardwareJson ?? g.hardware ?? null,
+    healthJson: g.healthJson ?? g.health ?? null,
+    configVersions: (g.configVersions ?? g.versions ?? []).map(fromVersion),
+    heartbeats: (g.heartbeats ?? []).map((h: Raw) => ({ ...h, systemJson: h.systemJson ?? h.system ?? null })),
+    cameras: (g.cameras ?? []).map((c: Raw) => fromCamera<Camera>(c)),
+  } as unknown as GatewayDetail;
+}
+/** Plant overrides arrive nested under `overrides`; null there means "use the default". */
+function fromPlantSettings(p: Raw): PlantSettings {
+  return { ...p, ...(p.overrides ?? {}) } as PlantSettings;
+}
+
 /**
  * The full app-facing surface. Note what is NOT here: there is no bulk accept.
  * Bulk review is reject-only by contract (§5 `POST /candidates/bulk-review`),
@@ -121,13 +169,13 @@ export const visionApi = {
   settings: () => get<VisionSettings>("/settings", "Could not load Vision settings"),
   patchSettings: (body: Partial<VisionSettings>) => send<VisionSettings>("PATCH", "/settings", body, "Could not save settings"),
   plantSettings: () =>
-    get<PlantSettings[] | Paged<PlantSettings>>("/plant-settings", "Could not load plant settings").then(itemsOf),
+    get<PlantSettings[] | Paged<PlantSettings>>("/plant-settings", "Could not load plant settings").then((r) => itemsOf(r).map(fromPlantSettings)),
   putPlantSettings: (plantId: string, body: Partial<PlantSettings>) =>
-    send<PlantSettings>("PUT", `/plant-settings/${encodeURIComponent(plantId)}`, body, "Could not save plant settings"),
+    send<PlantSettings>("PUT", `/plant-settings/${encodeURIComponent(plantId)}`, body, "Could not save plant settings").then(fromPlantSettings),
 
   gateways: (plantId: string | null) =>
     get<Gateway[] | Paged<Gateway>>(`/gateways${qs({ plantId })}`, "Could not load gateways").then(itemsOf),
-  gateway: (id: string) => get<GatewayDetail>(`/gateways/${encodeURIComponent(id)}`, "Could not load the gateway"),
+  gateway: (id: string) => get<GatewayDetail>(`/gateways/${encodeURIComponent(id)}`, "Could not load the gateway").then(fromGateway),
   registerGateway: (plantId: string, name: string) =>
     send<EnrolmentResult>("POST", "/gateways", { plantId, name }, "Could not register the gateway"),
   reissueEnrolmentCode: (id: string) =>
@@ -137,11 +185,11 @@ export const visionApi = {
     send<Gateway>("POST", `/gateways/${encodeURIComponent(id)}/rotate-token`, {}, "Could not request a token rotation"),
 
   cameras: (q: { plantId?: string | null; areaId?: string | null; gatewayId?: string | null }) =>
-    get<Camera[] | Paged<Camera>>(`/cameras${qs(q)}`, "Could not load cameras").then(itemsOf),
-  camera: (id: string) => get<CameraDetail>(`/cameras/${encodeURIComponent(id)}`, "Could not load the camera"),
-  createCamera: (body: CameraInput) => send<Camera>("POST", "/cameras", body, "Could not add the camera"),
+    get<Camera[] | Paged<Camera>>(`/cameras${qs(q)}`, "Could not load cameras").then((r) => itemsOf(r).map((c) => fromCamera<Camera>(c))),
+  camera: (id: string) => get<CameraDetail>(`/cameras/${encodeURIComponent(id)}`, "Could not load the camera").then((c) => fromCamera<CameraDetail>(c)),
+  createCamera: (body: CameraInput) => send<Camera>("POST", "/cameras", toCamera(body), "Could not add the camera").then((c) => fromCamera<Camera>(c)),
   updateCamera: (id: string, body: Partial<CameraInput> & { active?: boolean }) =>
-    send<Camera>("PATCH", `/cameras/${encodeURIComponent(id)}`, body, "Could not save the camera"),
+    send<Camera>("PATCH", `/cameras/${encodeURIComponent(id)}`, toCamera(body), "Could not save the camera").then((c) => fromCamera<Camera>(c)),
   deleteCamera: (id: string) => send<unknown>("DELETE", `/cameras/${encodeURIComponent(id)}`, undefined, "Could not remove the camera"),
   requestSnapshot: (id: string) =>
     send<{ commandId: string }>("POST", `/cameras/${encodeURIComponent(id)}/snapshot-request`, {}, "Could not request a snapshot"),
@@ -149,25 +197,34 @@ export const visionApi = {
   zones: (cameraId: string) =>
     get<Zone[] | Paged<Zone>>(`/cameras/${encodeURIComponent(cameraId)}/zones`, "Could not load zones").then(itemsOf),
   createZone: (body: ZoneInput) => send<Zone>("POST", "/zones", body, "Could not save the zone"),
-  updateZone: (id: string, body: Partial<ZoneInput>) => send<Zone>("PATCH", `/zones/${encodeURIComponent(id)}`, body, "Could not save the zone"),
+  /** cameraId is fixed once a zone exists; the PATCH schema rejects it. */
+  updateZone: (id: string, { cameraId: _cameraId, ...body }: Partial<ZoneInput>) =>
+    send<Zone>("PATCH", `/zones/${encodeURIComponent(id)}`, body, "Could not save the zone"),
   deleteZone: (id: string) => send<unknown>("DELETE", `/zones/${encodeURIComponent(id)}`, undefined, "Could not delete the zone"),
 
   catalogue: (gatewayId: string | null) =>
     get<RuleDef[] | Paged<RuleDef>>(`/rules/catalogue${qs({ gatewayId })}`, "Could not load the rule catalogue").then(itemsOf),
   bindings: (cameraId: string) =>
-    get<RuleBinding[] | Paged<RuleBinding>>(`/bindings${qs({ cameraId })}`, "Could not load rule bindings").then(itemsOf),
-  createBinding: (body: BindingInput) => send<RuleBinding>("POST", "/bindings", body, "Could not enable the rule"),
+    get<RuleBinding[] | Paged<RuleBinding>>(`/bindings${qs({ cameraId })}`, "Could not load rule bindings").then((r) => itemsOf(r).map(fromBinding)),
+  createBinding: (body: BindingInput) => send<RuleBinding>("POST", "/bindings", toBinding(body), "Could not enable the rule").then(fromBinding),
   updateBinding: (id: string, body: Partial<BindingInput>) =>
-    send<RuleBinding>("PATCH", `/bindings/${encodeURIComponent(id)}`, body, "Could not save the rule binding"),
+    send<RuleBinding>("PATCH", `/bindings/${encodeURIComponent(id)}`, toBinding(body), "Could not save the rule binding").then(fromBinding),
   deleteBinding: (id: string) => send<unknown>("DELETE", `/bindings/${encodeURIComponent(id)}`, undefined, "Could not remove the rule binding"),
   autoPromote: (bindingId: string, action: AutoPromoteAction, reason: string) =>
     send<RuleBinding>("POST", `/bindings/${encodeURIComponent(bindingId)}/auto-promote`, { action, reason }, "Could not change auto-promote"),
 
-  previewConfig: (gatewayId: string) => send<ConfigPreview>("POST", "/config/preview", { gatewayId }, "Could not build the config preview"),
+  previewConfig: (gatewayId: string) =>
+    send<Raw>("POST", "/config/preview", { gatewayId }, "Could not build the config preview").then(
+      (r) => ({ ...r, version: r.version ?? r.latestVersion ?? null, changed: r.changed ?? (r.unchanged === undefined ? undefined : !r.unchanged) }) as ConfigPreview
+    ),
   publishConfig: (gatewayId: string) =>
-    send<ConfigPublishResult>("POST", "/config/publish", { gatewayId, confirm: true }, "Could not publish the config"),
+    send<Raw>("POST", "/config/publish", { gatewayId, confirm: true }, "Could not publish the config").then((r): ConfigPublishResult => {
+      const v = r.version;
+      const nested = v && typeof v === "object" ? v : null;
+      return { version: nested ? nested.version : v, publishedAt: r.publishedAt ?? nested?.publishedAt, changed: r.changed ?? r.created };
+    }),
   configVersions: (gatewayId: string) =>
-    get<ConfigVersion[] | Paged<ConfigVersion>>(`/config/versions${qs({ gatewayId })}`, "Could not load config versions").then(itemsOf),
+    get<ConfigVersion[] | Paged<ConfigVersion>>(`/config/versions${qs({ gatewayId })}`, "Could not load config versions").then((r) => itemsOf(r).map(fromVersion)),
 
   candidates: (q: CandidateQuery) =>
     get<Paged<CandidateListItem>>(`/candidates${qs(q as Record<string, QueryValue>)}`, "Could not load candidates"),

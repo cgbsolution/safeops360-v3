@@ -236,7 +236,7 @@ export function ZoneCanvas({
             )}
             style={{ left: `${p[0] * 100}%`, top: `${p[1] * 100}%` }}
             onPointerDown={(e) => {
-              if (!canDrag) return;
+              if (!canDrag || first) return; // `first` closes the outline: let its click through
               e.stopPropagation();
               (e.currentTarget.parentElement as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
               setDrag(i);
