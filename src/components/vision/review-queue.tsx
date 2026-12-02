@@ -456,6 +456,8 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
   const canReview = caps.can("VISION.REVIEW");
   const list = useAsync<Paged<CandidateListItem>>(`queue:${key}`, () => visionApi.candidates(query), { pollMs: 30_000 });
   const areas = useAsync<AreaOption[]>(plantId ? `areas:${plantId}` : null, () => visionApi.areas(plantId!));
+  // the camera filter's name, even when nothing is left in the list
+  const filterCam = useAsync<{ name?: string | null }>(cameraId ? `camname:${cameraId}` : null, () => visionApi.camera(cameraId!));
 
   const [more, setMore] = React.useState<CandidateListItem[]>([]);
   const [cursor, setCursor] = React.useState<string | null>(null);
@@ -711,7 +713,7 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
           ) : null}
           {cameraId ? (
             <Badge className="border-slate-200 bg-slate-100 text-slate-700">
-              {items.find((c) => c.cameraId === cameraId)?.cameraName ?? "One camera"}
+              {filterCam.data?.name ?? items.find((c) => c.cameraId === cameraId)?.cameraName ?? "One camera"}
             </Badge>
           ) : null}
           {status ? <Badge className="border-slate-200 bg-slate-100 text-slate-700">{label(status)}</Badge> : null}
