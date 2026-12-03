@@ -646,6 +646,16 @@ export interface ReviewBody {
   timeToDecisionMs?: number;
 }
 
+/** POST /candidates/{id}/review — an accept carries the Safety Observation it raised. */
+export interface ReviewOutcome {
+  candidateId?: string;
+  decision?: string;
+  status?: string;
+  observationId?: string | null;
+  observationNumber?: string | null;
+  splitObservationIds?: string[];
+}
+
 export interface BulkRejectBody {
   candidateIds: string[];
   rejectReason: RejectReason;

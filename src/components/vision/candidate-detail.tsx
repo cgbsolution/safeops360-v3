@@ -27,7 +27,7 @@ import {
 } from "@/lib/vision/format";
 import { isActionable } from "@/lib/vision/queue";
 import type { AccessLogEntry, CandidateDetail } from "@/lib/vision/types";
-import { ClipPlayer, KeyframeViewer } from "./evidence";
+import { ClipPlayer, KeyframeViewer, SnapshotOnlyNote } from "./evidence";
 import { CandidateHeadline, ContextPanel, EventTimeline, SecondaryFindings, TrackSummary } from "./review-parts";
 import { secondaryOf } from "./review-queue";
 import { useAsync, useVisionCapabilities } from "./use-vision";
@@ -141,7 +141,7 @@ export function CandidateDetailView({
         <Section title="Evidence">
           <KeyframeViewer evidence={d.evidence ?? []} primaryEvidenceId={d.primaryEvidenceId ?? null} />
           <div className="mt-3">
-            <ClipPlayer evidence={ev.clip} canDownload={canDownload} />
+            {d.source === "PATROL" && !ev.clip ? <SnapshotOnlyNote /> : <ClipPlayer evidence={ev.clip} canDownload={canDownload} />}
           </div>
           {(d.evidence ?? []).length ? (
             <Table className="mt-3">
@@ -163,9 +163,11 @@ export function CandidateDetailView({
         <div>
           <Section title="Summary">
             <TrackSummary c={d} />
-            <div className="mt-3">
-              <EventTimeline events={events} firstSeenAt={d.firstSeenAt} lastSeenAt={d.lastSeenAt} />
-            </div>
+            {d.source === "PATROL" && !events.length ? null : (
+              <div className="mt-3">
+                <EventTimeline events={events} firstSeenAt={d.firstSeenAt} lastSeenAt={d.lastSeenAt} />
+              </div>
+            )}
             <div className="mt-3 grid grid-cols-2 gap-3">
               <Field label="Source">{label(d.source ?? "EDGE_DETECTOR")}</Field>
               <Field label="Enrichment">{label(d.enrichmentStatus ?? "NOT_REQUESTED")}</Field>

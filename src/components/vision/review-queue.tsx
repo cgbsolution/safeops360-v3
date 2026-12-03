@@ -47,9 +47,10 @@ import {
   type RejectReason,
   type ReviewBody,
   type ReviewEdits,
+  type ReviewOutcome,
   type SecondaryFinding,
 } from "@/lib/vision/types";
-import { ClipPlayer, EvidenceImage, KeyframeViewer } from "./evidence";
+import { ClipPlayer, EvidenceImage, KeyframeViewer, SnapshotOnlyNote } from "./evidence";
 import { PlantPicker } from "./controls";
 import {
   CandidateHeadline,
@@ -547,23 +548,31 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
     setTimeout(() => list.reload(), 400);
   };
 
-  const decide = async (body: ReviewBody, msg: string) => {
-    if (!selected) return;
+  const decide = async (body: ReviewBody, msg: string | ((r: ReviewOutcome) => string)): Promise<ReviewOutcome | null> => {
+    if (!selected) return null;
     setBusy(true);
     setFlash(null);
     try {
-      await visionApi.review(selected.id, { ...body, timeToDecisionMs: Math.max(0, Date.now() - shownAt.current) });
-      afterDecision(selected.id, msg);
+      const r = (await visionApi.review(selected.id, { ...body, timeToDecisionMs: Math.max(0, Date.now() - shownAt.current) })) ?? {};
+      afterDecision(selected.id, typeof msg === "function" ? msg(r) : msg);
+      return r;
     } catch (e: any) {
       setFlash(e?.message ?? "Could not record the decision");
+      return null;
     } finally {
       setBusy(false);
     }
   };
 
+  // The observation the last accept raised — kept on screen so the reviewer can open it.
+  const [raised, setRaised] = React.useState<{ vc: string; id: string; number: string | null; more: number } | null>(null);
+
   const accept = async () => {
     if (!selected || !edits || !canReview || !reviewable) return;
-    if (spot) return decide({ decision: "SPOT_CHECK_CONFIRM" }, `${selected.number} confirmed`);
+    if (spot) {
+      await decide({ decision: "SPOT_CHECK_CONFIRM" }, `${selected.number} confirmed`);
+      return;
+    }
     if (issues.length) {
       setShowIssues(true);
       setKs((s) => ({ ...s, mode: "edit" }));
@@ -571,9 +580,11 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
       titleRef.current?.focus();
       return;
     }
+    const vc = selected.number;
     const body: ReviewBody = dirty ? { decision: "ACCEPT_EDITED", edits } : { decision: "ACCEPT" };
     if (split.length) body.splitFindings = split.slice().sort((a, b) => a - b);
-    await decide(body, `${selected.number} accepted → Safety Observation`);
+    const r = await decide(body, (o) => `${vc} accepted → ${o.observationNumber ?? "Safety Observation"}`);
+    if (r?.observationId) setRaised({ vc, id: r.observationId, number: r.observationNumber ?? null, more: r.splitObservationIds?.length ?? 0 });
   };
 
   const reject = async (reason: RejectReason, note: string) => {
@@ -841,8 +852,14 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
       ) : null}
       {detail.error && !d ? <ErrorBox error={detail.error} /> : null}
       <KeyframeViewer key={`kf-${selected.id}`} evidence={d?.evidence ?? []} primaryEvidenceId={selected.primaryEvidenceId ?? null} />
-      <ClipPlayer key={`clip-${selected.id}`} evidence={ev.clip} canDownload={caps.can("VISION_CLIP.DOWNLOAD")} />
-      <EventTimeline events={d?.events ?? []} firstSeenAt={selected.firstSeenAt} lastSeenAt={selected.lastSeenAt} />
+      {selected.source === "PATROL" && !ev.clip ? (
+        <SnapshotOnlyNote />
+      ) : (
+        <>
+          <ClipPlayer key={`clip-${selected.id}`} evidence={ev.clip} canDownload={caps.can("VISION_CLIP.DOWNLOAD")} />
+          <EventTimeline events={d?.events ?? []} firstSeenAt={selected.firstSeenAt} lastSeenAt={selected.lastSeenAt} />
+        </>
+      )}
       <TrackSummary c={selected} />
     </div>
   ) : (
@@ -956,6 +973,22 @@ export function ReviewQueueScreen({ plants, defaultPlantId }: { plants: PlantOpt
         </div>
       </div>
       <ErrorBox error={list.error && list.data ? `${list.error}. Showing the last loaded list.` : list.error} />
+      {raised ? (
+        <NoticeBox tone="good" icon={<Check size={16} />} className="mb-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              {raised.vc} accepted. Safety Observation <span className="font-semibold">{raised.number ?? ""}</span> raised
+              {raised.more ? `, plus ${raised.more} more from its other findings` : ""}.
+            </span>
+            <Button asChild size="sm" className="h-7">
+              <Link href={`/observations/${raised.id}`}>Open {raised.number ?? "the observation"}</Link>
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="h-7 px-2" aria-label="Dismiss" onClick={() => setRaised(null)}>
+              <X size={14} />
+            </Button>
+          </div>
+        </NoticeBox>
+      ) : null}
 
       {isMobile ? (
         <div className="space-y-3">

@@ -8,12 +8,13 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Download, ImageOff, Loader2, ShieldAlert, Trash2 } from "lucide-react";
+import { Camera, Download, ImageOff, Loader2, ShieldAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { VisionApiError, visionApi } from "@/lib/vision/api";
 import { pickEvidence } from "@/lib/vision/evidence";
 import type { EvidenceRef } from "@/lib/vision/types";
+import { NoticeBox } from "./ui";
 
 type UrlState =
   | { kind: "idle" }
@@ -164,6 +165,16 @@ export function KeyframeViewer({
         <span className="ml-auto text-[11px] text-slate-500">Faces blurred on site · every view is logged</span>
       </div>
     </div>
+  );
+}
+
+/** Safety-walk findings (live camera or a recorded video) are read from one still snapshot: there is no clip to play. */
+export function SnapshotOnlyNote({ className }: { className?: string }) {
+  return (
+    <NoticeBox icon={<Camera size={16} />} className={className}>
+      Safety-walk finding: the AI read the one snapshot shown above, so there is no video clip. Video clips come only from the live
+      camera detectors.
+    </NoticeBox>
   );
 }
 

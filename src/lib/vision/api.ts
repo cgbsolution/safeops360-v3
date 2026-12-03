@@ -32,6 +32,7 @@ import type {
   VideoAnalysisResult,
   PlantSettings,
   ReviewBody,
+  ReviewOutcome,
   RuleBinding,
   RuleDef,
   AutoPromoteAction,
@@ -231,7 +232,7 @@ export const visionApi = {
     get<Paged<CandidateListItem>>(`/candidates${qs(q as Record<string, QueryValue>)}`, "Could not load candidates"),
   candidate: (id: string) => get<CandidateDetail>(`/candidates/${encodeURIComponent(id)}`, "Could not load the candidate"),
   review: (id: string, body: ReviewBody) =>
-    send<unknown>("POST", `/candidates/${encodeURIComponent(id)}/review`, body, "Could not record the decision"),
+    send<ReviewOutcome>("POST", `/candidates/${encodeURIComponent(id)}/review`, body, "Could not record the decision"),
   /** Reject-only. A reason is required; there is deliberately no bulk accept. */
   bulkReject: (body: BulkRejectBody) => send<unknown>("POST", "/candidates/bulk-review", body, "Could not reject the selected candidates"),
   merge: (id: string, intoId: string) =>
