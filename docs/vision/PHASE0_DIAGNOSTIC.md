@@ -5,10 +5,10 @@
 - **Live database:** the one in `safeops_360_bakend/.env`. It is the **production** Supabase, shared by every plant including the JSL Hisar client data; no staging DB exists.
   - Each probe session ran under the two guards from `tests/campaign/hira_calibration/live_db.py`: session `READ ONLY` (checked with `SHOW transaction_read_only`) and a client-side refusal of any statement that is not a read.
   - **81 statements sent, 0 refused.**
-- **Live API:** `https://safeops-api-main.epfassist.com`, probed with unauthenticated GETs only.
-  - `/health` returned 200.
-  - Its `/openapi.json` lists 999 paths but **is not a complete inventory**. For example, `GET /api/observations/snap-context` answers 401, so the route is deployed, yet it is missing from the spec. Route existence was therefore checked by status code (401/403 means the route exists; 404 means it is absent).
-  - No `vision`, `camera`, `cctv`, `rtsp` or `onvif` route exists.
+- **API host probed:** `https://safeops-api-main.epfassist.com`, with unauthenticated GETs only. **Correction (2026-11-30): this host runs an old build. It is not the current production backend, so nothing it returned is evidence about production.**
+  - `/health` returned 200, and its `/openapi.json` lists 999 paths. None of them belong to the modules shipped on 23–24 November (IMS, PHA, PSI, PSSR, CSM, integrations, knowledge bank, PTW kiosk, Snap & Report).
+  - This report first said the spec was incomplete, because `GET /api/observations/snap-context` answered 401. That was wrong. The 401 came from the wildcard route `GET /api/observations/{observation_id}`; a made-up id also returns 401. A 401 proves a route exists only when no wildcard route can match the path.
+  - The production backend address is the `BACKEND_URL` environment variable of the Vercel project.
 - **Paths below** are relative to **BE** = `safeops_360_bakend/app/` and **FE** = `safeops_360/`.
 
 ---
