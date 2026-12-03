@@ -135,13 +135,16 @@ export function PermitForm({
   plants,
   defaultPlantId,
   hiraPrefill,
-  openScan = false
+  openScan = false,
+  formatPlantIds = []
 }: {
   plants: Plant[];
   defaultPlantId?: string | null;
   hiraPrefill?: HiraPrefill | null;
   /** Open the "Scan paper permit" dialog on load (/ptw/new?scan=1 from the register). */
   openScan?: boolean;
+  /** Plants on their own permit format (JSL Hisar). Picking one hands over to that form. */
+  formatPlantIds?: string[];
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -1027,7 +1030,14 @@ export function PermitForm({
             <section className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>Plant <span className="text-rose-600">*</span></Label>
-                <Select value={plantId} onChange={(e) => { setPlantId(e.target.value); setAreaId(""); setDepartmentId(""); }} required>
+                <Select value={plantId} onChange={(e) => {
+                  const next = e.target.value;
+                  if (next && formatPlantIds.includes(next)) {
+                    router.push(`/ptw/new?plantId=${encodeURIComponent(next)}${openScan ? "&scan=1" : ""}`);
+                    return;
+                  }
+                  setPlantId(next); setAreaId(""); setDepartmentId("");
+                }} required>
                   {plants.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                 </Select>
               </div>

@@ -50,6 +50,14 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
+/** JSL Common Work Permit closure (see components/ptw/jsl). */
+export type JslClosure = {
+  closureItems: { code: string; text: string; naAllowed?: boolean }[];
+  hasLoto: boolean;
+  /** The receiver's ticks, once declared. */
+  receiverItems?: Record<string, string> | null;
+};
+
 const VERIFICATION_CHECKLIST: { code: string; label: string }[] = [
   { code: "AREA_CLEAN", label: "Work area is clean — no debris, scrap or tools left behind" },
   { code: "ISOLATIONS_CLEARED", label: "All isolations restored & LOTO tags removed" },
@@ -115,6 +123,7 @@ export function ClosurePanel({
   closedAt,
   cancellationReason,
   cancelledAt,
+  jsl = null,
 }: {
   permitId: string;
   status: string;
@@ -140,6 +149,9 @@ export function ClosurePanel({
    *  cancellation — `closureType` on the gate says which. */
   cancellationReason: string | null;
   cancelledAt: string | Date | null;
+  /** JSL Common Work Permit: the paper's closure items replace the generic
+   *  confirmations (receiver ticks them; the issuer confirms them at handback). */
+  jsl?: JslClosure | null;
 }) {
   const router = useRouter();
   const isReceiver = receiverId === currentUserId;
@@ -226,6 +238,7 @@ export function ClosurePanel({
         outcome={outcome}
         notes={returnNotes}
         onChanged={refresh}
+        jsl={jsl}
       />
 
       <HandbackSection
@@ -235,6 +248,7 @@ export function ClosurePanel({
         siteVerifiedAt={siteVerifiedAt}
         checklist={siteVerificationChecklist}
         onChanged={() => router.refresh()}
+        jsl={jsl}
       />
 
       {status === "CLOSED" && (
@@ -262,6 +276,7 @@ function WorkCompletedSection({
   outcome,
   notes,
   onChanged,
+  jsl = null,
 }: {
   permitId: string;
   status: string;
@@ -274,10 +289,12 @@ function WorkCompletedSection({
   outcome: string | null;
   notes: string | null;
   onChanged: () => void;
+  jsl?: JslClosure | null;
 }) {
   const [show, setShow] = useState(false);
-  const [iso, setIso] = useState(false);
-  const [clean, setClean] = useState(false);
+  const [isoTick, setIso] = useState(false);
+  const [cleanTick, setClean] = useState(false);
+  const [items, setItems] = useState<Record<string, "DONE" | "NA">>({});
   const [chosenOutcome, setChosenOutcome] = useState("");
   const [narrative, setNarrative] = useState("");
   const [busy, setBusy] = useState(false);
@@ -289,10 +306,18 @@ function WorkCompletedSection({
     requireDeclaration: true,
   });
 
+  // JSL: the paper's closure items carry the two restoration confirmations.
+  const iso = jsl ? items.LOTO_REMOVED === "DONE" || (items.LOTO_REMOVED === "NA" && !jsl.hasLoto) : isoTick;
+  const clean = jsl ? items.HOUSEKEEPING === "DONE" : cleanTick;
+  const unticked = jsl ? jsl.closureItems.filter((c) => !items[c.code]).length : 0;
+
   const blockers = [
     !chosenOutcome && "choose an outcome",
-    !iso && "tick “All isolations restored”",
-    !clean && "tick “Work area is clean”",
+    jsl && unticked > 0 && `tick Done or NA for ${unticked} closure item${unticked === 1 ? "" : "s"}`,
+    !jsl && !iso && "tick “All isolations restored”",
+    !jsl && !clean && "tick “Work area is clean”",
+    jsl && unticked === 0 && !iso && "LOTO must be removed (it cannot be NA on a permit with isolations)",
+    jsl && unticked === 0 && !clean && "housekeeping must be done",
     !evidenceReady && "capture the onsite photo, signature and declaration",
   ].filter(Boolean) as string[];
 
@@ -307,6 +332,7 @@ function WorkCompletedSection({
           outcome: chosenOutcome,
           isolationsRestored: iso,
           workAreaClean: clean,
+          formChecklist: jsl ? items : undefined,
           notes: narrative || null,
           evidence: evidencePayload(evidenceState, COMPLETE_DECLARATION),
         }),
@@ -408,21 +434,32 @@ function WorkCompletedSection({
               </RadioGroup>
             </div>
 
+            {jsl && (
+              <JslClosureItems
+                jsl={jsl}
+                outcome={chosenOutcome}
+                value={items}
+                onChange={setItems}
+              />
+            )}
+
             {/* Restoration confirmations (carried over from the old Return step) */}
+            {!jsl && (<>
             <Label className="flex items-start gap-2 p-2 rounded-md border border-slate-200 bg-white text-xs font-normal text-inherit">
-              <Checkbox checked={iso} onChange={(e) => setIso(e.target.checked)} className="mt-0.5" />
+              <Checkbox checked={isoTick} onChange={(e) => setIso(e.target.checked)} className="mt-0.5" />
               <div>
                 <div className="font-medium">All isolations restored</div>
                 <div className="text-slate-600">LOTO removed, valves reopened, energy sources re-engaged.</div>
               </div>
             </Label>
             <Label className="flex items-start gap-2 p-2 rounded-md border border-slate-200 bg-white text-xs font-normal text-inherit">
-              <Checkbox checked={clean} onChange={(e) => setClean(e.target.checked)} className="mt-0.5" />
+              <Checkbox checked={cleanTick} onChange={(e) => setClean(e.target.checked)} className="mt-0.5" />
               <div>
                 <div className="font-medium">Work area is clean</div>
                 <div className="text-slate-600">No tools, scrap, debris or barricades left behind.</div>
               </div>
             </Label>
+            </>)}
 
             <div>
               <Label className="text-[11px]">
@@ -700,6 +737,7 @@ function HandbackSection({
   siteVerifiedAt,
   checklist,
   onChanged,
+  jsl = null,
 }: {
   permitId: string;
   canVerify: boolean;
@@ -707,6 +745,7 @@ function HandbackSection({
   siteVerifiedAt: string | Date | null;
   checklist: any;
   onChanged: () => void;
+  jsl?: JslClosure | null;
 }) {
   const [show, setShow] = useState(false);
   const [vals, setVals] = useState<Record<string, boolean>>({});
@@ -716,7 +755,16 @@ function HandbackSection({
   const evidenceState = useEvidenceCapture();
 
   const verified = !!siteVerifiedAt;
-  const allChecked = VERIFICATION_CHECKLIST.every((c) => vals[c.code]);
+  // JSL: the issuer signs the paper's closure section, so they confirm its items.
+  const items = jsl
+    ? jsl.closureItems.map((c) => ({
+        code: c.code,
+        label: `${c.text}${jsl.receiverItems?.[c.code] ? ` (receiver: ${jsl.receiverItems[c.code] === "NA" ? "NA" : "done"})` : ""}`,
+      }))
+    : VERIFICATION_CHECKLIST;
+  const labelFor = (k: string) =>
+    jsl?.closureItems.find((c) => c.code === k)?.text ?? VERIFICATION_CHECKLIST.find((c) => c.code === k)?.label ?? k;
+  const allChecked = items.every((c) => vals[c.code]);
   const evidenceReady = evidenceComplete(evidenceState, {
     requirePhoto: true,
     requireDeclaration: true,
@@ -790,7 +838,7 @@ function HandbackSection({
                       <XCircle size={12} className="text-rose-600" />
                     )}
                     <span className={v ? "text-slate-700" : "text-rose-600"}>
-                      {VERIFICATION_CHECKLIST.find((c) => c.code === k)?.label ?? k}
+                      {labelFor(k)}
                     </span>
                   </li>
                 ))}
@@ -810,7 +858,12 @@ function HandbackSection({
         )}
         {show && (
           <div className="space-y-2">
-            {VERIFICATION_CHECKLIST.map((c) => (
+            {jsl && (
+              <div className="text-xs text-slate-600">
+                Permit Issuer: confirm each closure item on site. This is your signature on the permit closure.
+              </div>
+            )}
+            {items.map((c) => (
               <Label
                 key={c.code}
                 className="flex items-start gap-2 p-2 rounded-md border border-slate-200 bg-white text-xs font-normal text-inherit"
@@ -905,5 +958,57 @@ function ClosureSummary({
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+
+// ─── JSL: the paper's closure items, ticked by the receiver ───────────
+
+export function JslClosureItems({
+  jsl,
+  outcome,
+  value,
+  onChange,
+}: {
+  jsl: JslClosure;
+  outcome: string;
+  value: Record<string, "DONE" | "NA">;
+  onChange: (v: Record<string, "DONE" | "NA">) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-[11px]">
+        Permit closure <span className="text-rose-600">*</span>
+      </Label>
+      {jsl.closureItems.map((c) => {
+        // NA where the paper allows it; "Job completed" may be NA only when the job was not completed.
+        const naOk =
+          (c.naAllowed && (c.code !== "LOTO_REMOVED" || !jsl.hasLoto)) ||
+          (c.code === "JOB_COMPLETED" && !!outcome && outcome !== "COMPLETED");
+        return (
+          <div
+            key={c.code}
+            className="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-2 text-xs"
+          >
+            <span>{c.text}</span>
+            <RadioGroup
+              value={value[c.code] ?? ""}
+              onValueChange={(v) => onChange({ ...value, [c.code]: v as "DONE" | "NA" })}
+              className="flex shrink-0 gap-3"
+              aria-label={c.text}
+            >
+              <Label className="flex items-center gap-1 text-xs font-normal">
+                <RadioGroupItem value="DONE" /> Done
+              </Label>
+              {naOk && (
+                <Label className="flex items-center gap-1 text-xs font-normal">
+                  <RadioGroupItem value="NA" /> NA
+                </Label>
+              )}
+            </RadioGroup>
+          </div>
+        );
+      })}
+    </div>
   );
 }

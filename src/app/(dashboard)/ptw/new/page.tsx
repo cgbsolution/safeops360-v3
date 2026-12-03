@@ -3,11 +3,13 @@ import { PageHeader } from "@/components/page-header";
 import { PermitForm, type HiraPrefill } from "../permit-form";
 import { requirePermission } from "@/lib/auth/server";
 import { backendFetch } from "@/lib/backend/fetch";
+import { JslNewPermit } from "@/components/ptw/jsl/jsl-new-permit";
+import type { FormatForPlant } from "@/lib/ptw/jsl-cwp";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewPermitPage(
-  props: { searchParams: Promise<{ hiraEntryId?: string; hiraEntryHazardId?: string; scan?: string }> }
+  props: { searchParams: Promise<{ hiraEntryId?: string; hiraEntryHazardId?: string; scan?: string; plantId?: string }> }
 ) {
   const user = await requirePermission("PTW.CREATE");
   const searchParams = await props.searchParams;
@@ -24,6 +26,11 @@ export default async function NewPermitPage(
     });
     defaultPlantId = me?.plantId ?? null;
   }
+  // ?plantId= wins: the JSL form's plant switcher and the standard wizard's
+  // hand-over both navigate here with it.
+  if (searchParams.plantId && plants.some((p) => p.id === searchParams.plantId)) {
+    defaultPlantId = searchParams.plantId;
+  }
 
   // Opened from a HIRA hazard row's Create-PTW prompt. The backend re-checks
   // that the hazard really is permit-flagged and 409s otherwise; a failed
@@ -34,6 +41,47 @@ export default async function NewPermitPage(
     hiraPrefill = await backendFetch<HiraPrefill>(
       `/api/hira/entries/${searchParams.hiraEntryId}/hazards/${searchParams.hiraEntryHazardId}/ptw-prefill`
     ).catch(() => null);
+  }
+
+  // Plants on their own permit format (JSL Hisar: the Common Work Permit) get
+  // that form instead of the wizard. A failed lookup falls back to the wizard.
+  const formatPlants = await backendFetch<{ plants: Record<string, string> }>("/api/ptw/formats/plants")
+    .then((r) => r.plants)
+    .catch(() => ({} as Record<string, string>));
+  const wantedPlantId = hiraPrefill?.plantId ?? defaultPlantId;
+  const formatPlantId = wantedPlantId && formatPlants[wantedPlantId] ? wantedPlantId : null;
+  const format = formatPlantId
+    ? await backendFetch<FormatForPlant>(`/api/ptw/formats/for-plant?plantId=${encodeURIComponent(formatPlantId)}`).catch(() => null)
+    : null;
+
+  if (format && format.format && formatPlantId) {
+    const plant = plants.find((p) => p.id === formatPlantId)!;
+    return (
+      <div className="max-w-6xl">
+        <PageHeader
+          title="New Work Permit"
+          description={`${format.definition.header.title} · ${plant.name}`}
+          breadcrumbs={[{ label: "Permits", href: "/ptw?tab=register" }, { label: "New" }]}
+        />
+        <JslNewPermit
+          def={format.definition}
+          readiness={format.readiness}
+          plant={{ id: plant.id, name: plant.name }}
+          plants={plants.map((p) => ({ id: p.id, name: p.name }))}
+          areas={plant.areas.map((a) => ({ id: a.id, name: a.name })).sort((a, b) => a.name.localeCompare(b.name))}
+          currentUser={{ id: (user as any).id as string, name: ((user as any).name as string) ?? "You" }}
+          initialMode={searchParams.scan === "1" ? "paper" : "digital"}
+          hira={hiraPrefill ? {
+            hiraEntryId: hiraPrefill.hiraEntryId,
+            hiraEntryHazardId: hiraPrefill.hiraEntryHazardId,
+            studyNumber: hiraPrefill.studyNumber,
+            areaId: hiraPrefill.areaId,
+            location: hiraPrefill.specificLocation ?? hiraPrefill.location,
+            scopeOfWork: hiraPrefill.scopeOfWork,
+          } : null}
+        />
+      </div>
+    );
   }
 
   return (
@@ -48,6 +96,7 @@ export default async function NewPermitPage(
         defaultPlantId={defaultPlantId}
         hiraPrefill={hiraPrefill}
         openScan={searchParams.scan === "1"}
+        formatPlantIds={Object.keys(formatPlants)}
       />
     </div>
   );

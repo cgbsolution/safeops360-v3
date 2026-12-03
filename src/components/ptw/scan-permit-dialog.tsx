@@ -28,12 +28,12 @@ import type { PtwDraft } from "@/lib/ptw/wizard-config";
 import { PPE_CATALOG } from "@/lib/ptw/wizard-config";
 import type { ScanField, ScanResult } from "@/lib/ptw/control-center";
 
-const MAX_FILES = 4;
+export const MAX_FILES = 4;
 // The browser → API proxy carries JSON text and is capped near 4.5 MB per
 // request, so photos are re-encoded before sending and the base64 total kept under this.
 const MAX_PAYLOAD_B64 = 4_000_000;
 const MAX_PDF_BYTES = 2_900_000;
-const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+export const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 
 const PERMIT_TYPES = [
   { value: "HOT_WORK", label: "Hot Work" },
@@ -81,7 +81,7 @@ async function shrinkImage(file: File, edge: number, quality: number): Promise<B
   }
 }
 
-async function encodeForScan(files: File[]): Promise<{ name: string; mimeType: string; dataB64: string }[]> {
+export async function encodeForScan(files: File[]): Promise<{ name: string; mimeType: string; dataB64: string }[]> {
   if (files.some((f) => f.type === "application/pdf")) {
     const pdf = files[0];
     if (pdf.size > MAX_PDF_BYTES) {
@@ -453,7 +453,7 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
 // takes several shots in a row since a permit has a front, back and annexures.
 type Facing = "environment" | "user";
 
-function PermitCameraDialog({
+export function PermitCameraDialog({
   open, onOpenChange, onCapture, remaining,
 }: { open: boolean; onOpenChange: (v: boolean) => void; onCapture: (files: File[]) => void; remaining: number }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);

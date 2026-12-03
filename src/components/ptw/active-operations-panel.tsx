@@ -29,6 +29,7 @@ import {
   useEvidenceCapture,
 } from "@/components/ptw/evidence-capture";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type GasParam = { parameter: string; lowLimit?: number; highLimit?: number; unit?: string };
 type GasStatus = {
@@ -67,6 +68,8 @@ export function ActiveOperationsPanel({
   extensions,
   canAct,
   canDecideExtension,
+  canRequestExtension,
+  jslExtension = null,
 }: {
   permitId: string;
   plantId: string;
@@ -81,6 +84,12 @@ export function ActiveOperationsPanel({
    *  gating this on the narrower suspend/resume role hid the decision buttons
    *  from a Plant Head the backend would have accepted. */
   canDecideExtension: boolean;
+  /** May raise an extension request. Defaults to canAct. JSL permits widen it
+   *  to the receiver, who fills the paper's handover / extension row. */
+  canRequestExtension?: boolean;
+  /** JSL Common Work Permit: extensions are 4 h in total, same workers only, and
+   *  gas re-tests go in the form's own gas log (so the generic section is hidden). */
+  jslExtension?: { maxHours: number; heading: string } | null;
 }) {
   const live = status === "ACTIVE" || status === "SUSPENDED";
   // EXPIRED keeps a reduced panel. An extension request exists precisely
@@ -93,7 +102,7 @@ export function ActiveOperationsPanel({
   const expiredWithPending = status === "EXPIRED" && hasPendingExtension;
   if (!live && !expiredWithPending) return null;
 
-  const requiresGasTest = live && (type === "HOT_WORK" || type === "CONFINED_SPACE");
+  const requiresGasTest = live && !jslExtension && (type === "HOT_WORK" || type === "CONFINED_SPACE");
 
   return (
     <div className="space-y-4">
@@ -106,8 +115,9 @@ export function ActiveOperationsPanel({
         validTo={validTo}
         extensions={extensions}
         canDecide={canDecideExtension}
-        canRequest={live && canAct}
+        canRequest={live && (canRequestExtension ?? canAct)}
         permitLive={live}
+        jsl={jslExtension}
       />
       {live && (
         <CrewChangeSection permitId={permitId} plantId={plantId} crew={workCrew} canAct={canAct} />
@@ -376,6 +386,7 @@ function ExtensionSection({
   canDecide,
   canRequest,
   permitLive,
+  jsl = null,
 }: {
   permitId: string;
   validTo: string | Date;
@@ -386,9 +397,11 @@ function ExtensionSection({
    *  permit", so the form is not offered once the window has closed. */
   canRequest: boolean;
   permitLive: boolean;
+  jsl?: { maxHours: number; heading: string } | null;
 }) {
   const router = useRouter();
   const [show, setShow] = useState(false);
+  const [sameWorkers, setSameWorkers] = useState(false);
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("");
   const [reason, setReason] = useState("");
@@ -414,7 +427,10 @@ function ExtensionSection({
       const r = await fetch(`/api/ptw/${permitId}/active/extension`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newValidTo: isoTo, reason, evidence: evidencePayload(evidenceState) }),
+        body: JSON.stringify({
+          newValidTo: isoTo, reason, evidence: evidencePayload(evidenceState),
+          ...(jsl ? { sameWorkers } : {}),
+        }),
       });
       if (r.ok) {
         setShow(false);
@@ -569,13 +585,22 @@ function ExtensionSection({
                 placeholder="Why does this permit need more time?"
               />
             </div>
+            {jsl && (
+              <div className="space-y-1.5 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                <div>{jsl.heading}. Up to {jsl.maxHours} h in total beyond the permit&apos;s original end; record a fresh gas test first where one is needed.</div>
+                <Label className="flex items-start gap-2 text-xs font-normal text-amber-900">
+                  <Checkbox checked={sameWorkers} onChange={(e) => setSameWorkers(e.target.checked)} className="mt-0.5" />
+                  The workers are the same as on the permit.
+                </Label>
+              </div>
+            )}
             <EvidenceCapture permitId={permitId} requirePhoto={false} state={evidenceState} />
             {error && <div className="text-xs text-rose-700">{error}</div>}
             <div className="flex gap-2">
               <Button
                 size="sm"
                 onClick={request}
-                disabled={busy || !newDate || reason.length < 5 || !evidenceReady}
+                disabled={busy || !newDate || reason.length < 5 || !evidenceReady || (!!jsl && !sameWorkers)}
               >
                 Submit Request
               </Button>

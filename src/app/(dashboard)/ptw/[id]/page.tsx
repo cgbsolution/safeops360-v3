@@ -42,6 +42,9 @@ import { getPtwActivationGate } from "@/lib/ptw/activation-gate";
 import { formatDateTime, statusColor, humanize } from "@/lib/utils";
 import { CheckCircle2, XCircle, Clock, FileText, Hammer, AlertTriangle, PlayCircle, RefreshCcw } from "lucide-react";
 import { TaskHandoverPanel } from "@/components/workflow/task-handover-panel";
+import { backendFetch } from "@/lib/backend/fetch";
+import { JslRecordPanel } from "@/components/ptw/jsl/jsl-record-panel";
+import type { PermitFormView } from "@/lib/ptw/jsl-cwp";
 
 export const dynamic = "force-dynamic";
 
@@ -119,6 +122,11 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
   await markRecordTasksRead({ module: "PTW", recordId: p.id, userId });
 
   const activationGate = await getPtwActivationGate(p.id);
+  // Plant permit format (JSL Common Work Permit). A failed read degrades to the
+  // standard permit view rather than taking the page down.
+  const formView = await backendFetch<PermitFormView>(`/api/ptw/${encodeURIComponent(p.id)}/form`)
+    .catch(() => ({ format: null }) as PermitFormView);
+  const jsl = formView.format && formView.definition ? formView : null;
   const liveFlra = p.flras.find((f) => f.status === "IN_PROGRESS" || f.status === "COMPLETED") ?? null;
   const supersededFlras = p.flras.filter((f) => f.status === "SUPERSEDED");
 
@@ -157,17 +165,21 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
   // generic execution panel.
   const isAcceptStep =
     isReceiverStep && myTask!.stepName === "Receiver Accepts Permit";
+  // By step type, not name: the JSL chain's closure step is "Area In-charge Closure".
+  const myStep = myTask ? instance?.definition.steps.find((s) => s.id === myTask.stepId) : undefined;
   const isClosureApproval =
-    !!myTask && myTask.taskType === "APPROVAL" && myTask.stepName === "Closure";
+    !!myTask && myTask.taskType === "APPROVAL" && (myStep?.stepType === "CLOSURE" || myTask.stepName === "Closure");
 
   const canSuspendResume = role === "HSE_MANAGER" || role === "ADMIN";
   // Mirrors the role set enforced by `decide_extension` on the API. This used
   // to reuse `canSuspendResume` (HSE Manager / Admin only), which is narrower
   // than what the backend accepts — so a Plant Head saw no Approve/Reject on a
   // pending extension the API would have let them decide.
+  // JSL permits: the issuer named on the permit also decides (API: is_named_format_issuer).
   const canDecideExtension =
     role === "PERMIT_ISSUER" || role === "SAFETY_OFFICER" || role === "PLANT_HEAD" ||
-    role === "HSE_MANAGER" || role === "ADMIN" || role === "SYSTEM_ADMIN";
+    role === "HSE_MANAGER" || role === "ADMIN" || role === "SYSTEM_ADMIN" ||
+    (!!jsl && userId === p.issuerId);
   // Mirrors _PRIV_ROLES on the API — the only roles allowed to declare Work
   // Completed for the receiver. Issuer/Safety Officer are deliberately absent.
   const isPrivRole =
@@ -302,6 +314,18 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
       )}
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-4">
+          {/* The JSL Common Work Permit itself — what the issuer and area
+              in-charge read before they sign. */}
+          {jsl && (
+            <PanelBoundary label="JSL work permit">
+              <JslRecordPanel
+                permitId={p.id}
+                status={p.status}
+                view={jsl}
+                canAddGasTest={canVerifyRoles || [p.receiverId, p.issuerId, jsl.people.areaIncharge.id].includes(userId)}
+              />
+            </PanelBoundary>
+          )}
           {/* The narrative each actor wrote when completing their step —
               acceptance, hand-back, verification, rework reasons. Was only
               reachable by expanding the Audit Trail. */}
@@ -374,6 +398,8 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             }))}
             canAct={canSuspendResume}
             canDecideExtension={canDecideExtension}
+            canRequestExtension={jsl ? canSuspendResume || userId === p.receiverId : undefined}
+            jslExtension={jsl ? { maxHours: jsl.definition!.extensionMaxHours, heading: "Allowed only if the workers are the same" } : null}
           />
 
           {/* Approvals + Isolations summary cards */}
@@ -429,6 +455,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               officer reads before approving: every attached checklist in one
               place, certified by a SINGLE signature at the safety step.
               PanelBoundary for the same reason as the LOTO card below. */}
+          {!jsl && (
           <PanelBoundary label="Hazard annexures">
             {/* `editable` carries the STATUS only. Whether the checklists are
                 already certified is the panel's own business: it reads
@@ -440,6 +467,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               editable={["DRAFT", "SUBMITTED"].includes(p.status)}
             />
           </PanelBoundary>
+          )}
 
           <PanelBoundary label="Energy isolation (LOTO)">
             <PtwLotoPanel
@@ -525,7 +553,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             status={p.status}
             receiverId={p.receiverId}
             currentUserId={userId}
-            canVerify={canVerifyRoles}
+            canVerify={canVerifyRoles || (!!jsl && userId === p.issuerId)}
             canDeclareOnBehalf={isPrivRole}
             isOriginator={userId === p.originatorId}
             workCompletedAt={(p as any).workCompletedAt ?? null}
@@ -538,6 +566,11 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             closedAt={p.closedAt}
             cancellationReason={(p as any).cancellationReason ?? null}
             cancelledAt={(p as any).cancelledAt ?? null}
+            jsl={jsl ? {
+              closureItems: jsl.definition!.closureItems,
+              hasLoto: jsl.record.loto.rows.length > 0,
+              receiverItems: jsl.record.closure?.receiverItems ?? null,
+            } : null}
           />
 
           {/* Resubmit panel for rejected workflows where viewer is the originator */}

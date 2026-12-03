@@ -1,0 +1,257 @@
+// JSL Hisar "Common Work Permit" (IS 17893:2023): the shapes the backend
+// serves (app/services/ptw_formats/jsl_cwp.py) and a few pure helpers for the
+// form. The RULES live on the server only: the form asks POST
+// /api/ptw/formats/jsl/check for the issue list, so the page can never call a
+// draft "complete" that the API will refuse.
+
+export type WorkTypeDef = { code: string; label: string; block: string | null; permitType: string; hazard: string };
+export type SafetyCheckDef = {
+  code: string; no: number; text: string;
+  detail?: string; detailWhen?: "YES" | "NO"; noAllowed?: boolean; naAllowed?: boolean;
+};
+export type BlockItemDef = { code: string; text: string; critical: boolean; validate: boolean };
+export type BlockDef = { code: string; title: string; workTypes: "ALL" | string[]; items: BlockItemDef[] };
+export type ClosureItemDef = { code: string; text: string; naAllowed?: boolean };
+
+export type JslDefinition = {
+  code: string;
+  version: number;
+  header: Record<string, string>;
+  units: string[];
+  shifts: string[];
+  maxHours: number;
+  extensionMaxHours: number;
+  maxPersons: number;
+  workTypes: WorkTypeDef[];
+  gasTestRequired: string[];
+  gasTestPrompted: string[];
+  heightPassRequired: string[];
+  lotoRowsRequired: string[];
+  safetyChecks: SafetyCheckDef[];
+  lotoControlTypes: { code: string; label: string }[];
+  lotoConfirmation: string;
+  gasLimits: { o2Min: number; o2Max: number; lelHotWorkMax: number; lelOtherMax: number };
+  gasLimitsNote: string;
+  toxicGasDefaultTlvPpm: Record<string, number>;
+  personsHeading: string;
+  personsNote: string;
+  declaration: string;
+  signatories: { code: string; label: string }[];
+  closureHeading: string;
+  closureItems: ClosureItemDef[];
+  handoverHeading: string;
+  emergencyNote: string;
+  emergencyContacts: { unit: string; numbers: string[] }[];
+  backNote: string;
+  blocks: BlockDef[];
+  checklistVerifiers: string[];
+};
+
+export type Readiness = { ready: boolean; table: boolean; workflow: boolean; message: string | null };
+export type FormatForPlant =
+  | { format: null }
+  | { format: string; definition: JslDefinition; readiness: Readiness };
+
+export type CheckAnswer = "YES" | "NO" | "NA";
+export type BackAnswer = "DONE" | "NA";
+export type GasPhase = "BEFORE_ISSUE" | "EXTENSION" | "RETEST";
+
+export type LotoRow = { controlType: string | null; control: string | null; lockNo: string | null; tagged: "Y" | "N" | null; remarks: string | null };
+export type GasRow = {
+  at: string | null; o2: number | null; lel: number | null;
+  toxicGas: string | null; toxicPpm: number | null; toxicTlv: number | null;
+  testerName: string | null; testerUserId?: string | null; phase: GasPhase;
+};
+export type Person = { name: string; userId: string | null; htFit: boolean };
+
+export type JslRecord = {
+  workTypes: string[];
+  otherWorkType: string | null;
+  unit: string | null;
+  shift: string | null;
+  safetyChecks: Record<string, { answer: CheckAnswer | null; detail: string | null }>;
+  loto: { sheetAttached: "YES" | "NO" | null; rows: LotoRow[] };
+  gasLog: GasRow[];
+  persons: Person[];
+  backSide: Record<string, Record<string, { answer: BackAnswer | null; remark: string | null }>>;
+  otherPrecautions: string | null;
+};
+
+export type Issue = { section: string; message: string; severity: "error" | "warning" };
+export type GasVerdict = { ok: boolean; problems: string[] };
+export type CheckResult = { issues: Issue[]; applicableBlocks: string[]; gasTestApplies: boolean; gasRows: GasVerdict[] };
+
+/** One signatory as recorded: on paper (source PAPER) or in the tool (DIGITAL). */
+export type SignatureRec = {
+  name?: string | null; userId?: string | null; at?: string | null;
+  source?: "PAPER" | "DIGITAL"; writtenName?: string | null; hasImage?: boolean;
+};
+
+export type HandoverRow = {
+  date: string | null; timeFrom: string | null; timeTo: string | null;
+  receiverName: string | null; issuerName: string | null;
+  status?: string; reason?: string | null; source?: "PAPER" | "DIGITAL";
+};
+
+/** GET /api/ptw/{id}/form */
+export type PermitFormView =
+  | { format: null }
+  | {
+      format: string;
+      version: number;
+      source: "DIGITAL" | "PAPER_SCAN";
+      paperSerialNo: string | null;
+      unit: string | null;
+      people: Record<"receiver" | "issuer" | "areaIncharge", { id: string | null; name: string | null }>;
+      digitisedBy: string | null;
+      record: JslRecord & { closure?: { receiverItems?: Record<string, BackAnswer> }; originalValidTo?: string | null };
+      signatures: Record<string, SignatureRec>;
+      handover: HandoverRow[];
+      issues: Issue[];
+      gasVerdicts: GasVerdict[];
+      applicableBlocks: string[];
+      scanWarnings: string[] | null;
+      createdAt: string | null;
+      definition: JslDefinition | null;
+    };
+
+// ── scan review (POST /api/ptw/formats/jsl/scan) ─────────────────────────────
+export type ReviewStatus = "ok" | "low" | "unreadable" | "unresolved" | "blank";
+export type ReviewField = {
+  value: unknown; text: unknown; confidence: number; status: ReviewStatus; note: string | null;
+  candidates?: { id: string; name: string }[];
+};
+export type ReviewPerson = {
+  text: string | null; userId: string | null; name: string | null; score: number;
+  status: "ok" | "blank" | "unresolved"; reason: string | null; candidates: { id: string; name: string }[];
+};
+export type PaperSignature = { signed: boolean; at: string | null; writtenName: string | null };
+export type PaperStage = "ISSUER" | "AREA_INCHARGE" | "ACTIVE" | "WORK_COMPLETED" | "HANDBACK" | "CLOSED";
+
+export type ScanReview = {
+  ok: true;
+  record: JslRecord & { gasLog: (GasRow & { confidence?: number })[]; loto: { sheetAttached: "YES" | "NO" | null; rows: (LotoRow & { confidence?: number })[] } };
+  validFrom: string | null;
+  validTo: string | null;
+  location: string | null;
+  workDescription: string | null;
+  areaId: string | null;
+  paperSerialNo: string | null;
+  fields: Record<string, ReviewField>;
+  checkConfidence: Record<string, number>;
+  blockConfidence: Record<string, number>;
+  backUnreadable: string[];
+  people: Record<"receiver" | "issuer" | "areaIncharge", ReviewPerson>;
+  persons: { name: string; userId: string | null; matchedName: string | null; htFit: boolean; confidence: number }[];
+  signatures: Record<string, PaperSignature>;
+  closure: { items: Record<string, "DONE" | null> };
+  handover: HandoverRow[];
+  stage: PaperStage;
+  stageLabel: string;
+  unreadable: string[];
+  flagged: number;
+  warnings: string[];
+  notes: string | null;
+  source: { kind: "pdf" | "images"; files: number; textOnly: boolean; backRead: boolean };
+};
+export type ScanResponse = ScanReview | { ok: false; reason: string; message: string };
+
+// ── pure helpers ─────────────────────────────────────────────────────────────
+export const LOW_CONFIDENCE = 0.7;
+
+export const SIGNATURE_KEYS = [
+  { key: "receiver", label: "Permit Receiver (Executor)", part: "declaration" },
+  { key: "issuer", label: "Permit Issuer", part: "declaration" },
+  { key: "areaIncharge", label: "Area In-charge", part: "declaration" },
+  { key: "closureReceiver", label: "Permit Receiver (Executor)", part: "closure" },
+  { key: "closureIssuer", label: "Permit Issuer", part: "closure" },
+  { key: "closureAreaIncharge", label: "Area In-charge", part: "closure" },
+] as const;
+
+export const STAGE_LABEL: Record<PaperStage, string> = {
+  ISSUER: "Waiting for the Issuer to approve in the tool",
+  AREA_INCHARGE: "Waiting for the Area In-charge to approve in the tool",
+  ACTIVE: "Active (issued on paper)",
+  WORK_COMPLETED: "Work completed (closure signed by the receiver on paper)",
+  HANDBACK: "Handed back (closure signed by receiver and issuer on paper)",
+  CLOSED: "Closed on paper",
+};
+
+/** Same mapping as jsl_cwp.paper_stage on the server (which decides; this only previews). */
+export function paperStage(sig: Record<string, { signed?: boolean } | undefined>): PaperStage {
+  const s = (k: string) => Boolean(sig[k]?.signed);
+  const closure = [s("closureReceiver"), s("closureIssuer"), s("closureAreaIncharge")];
+  if (closure.some(Boolean)) {
+    if (closure.every(Boolean)) return "CLOSED";
+    if (closure[0] && closure[1]) return "HANDBACK";
+    if (closure[0]) return "WORK_COMPLETED";
+    return "ACTIVE";
+  }
+  if (s("issuer") && s("areaIncharge")) return "ACTIVE";
+  if (s("issuer")) return "AREA_INCHARGE";
+  return "ISSUER";
+}
+
+export function emptyRecord(): JslRecord {
+  return {
+    workTypes: [], otherWorkType: null, unit: null, shift: null, safetyChecks: {},
+    loto: { sheetAttached: null, rows: [] }, gasLog: [], persons: [], backSide: {}, otherPrecautions: null,
+  };
+}
+
+/** Block A always, then the block of every ticked type, in paper order. Display only. */
+export function applicableBlocks(def: Pick<JslDefinition, "workTypes" | "blocks">, workTypes: string[]): string[] {
+  const wanted = new Set<string>(["A"]);
+  for (const w of workTypes) {
+    const b = def.workTypes.find((t) => t.code === w)?.block;
+    if (b) wanted.add(b);
+  }
+  return def.blocks.map((b) => b.code).filter((c) => wanted.has(c));
+}
+
+export function gasApplies(def: Pick<JslDefinition, "gasTestRequired" | "gasTestPrompted">, workTypes: string[]): "required" | "prompted" | null {
+  if (workTypes.some((w) => def.gasTestRequired.includes(w))) return "required";
+  if (workTypes.some((w) => def.gasTestPrompted.includes(w))) return "prompted";
+  return null;
+}
+
+/** "2026-12-03T09:00" (local, as the datetime-local input gives it) for a Date. */
+export function toLocalInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** Hours between two datetime-local strings; null when either is missing or unreadable. */
+export function hoursBetween(from: string | null | undefined, to: string | null | undefined): number | null {
+  if (!from || !to) return null;
+  const a = new Date(from).getTime();
+  const b = new Date(to).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  return (b - a) / 3_600_000;
+}
+
+/** Parse a number typed into a reading box; "" → null. */
+export function num(v: string): number | null {
+  const t = v.replace(/[%ppm\s]/gi, "");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Group issues by form section for the side list. */
+export function issuesBySection(issues: Issue[]): Record<string, Issue[]> {
+  const out: Record<string, Issue[]> = {};
+  for (const i of issues) (out[i.section] ??= []).push(i);
+  return out;
+}
+
+export const SECTION_LABEL: Record<string, string> = {
+  workType: "Type of work",
+  workDescription: "Work description",
+  safetyChecks: "Safety checks",
+  loto: "LOTO / isolation",
+  gasTest: "Gas test log",
+  persons: "Persons on the job",
+  declaration: "Declaration",
+  backSide: "Back side checklist",
+};

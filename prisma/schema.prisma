@@ -215,6 +215,8 @@ model User {
   permitsAsFireWatch        Permit[]                 @relation("PermitFireWatch")
   permitsAsStandby          Permit[]                 @relation("PermitStandby")
   permitGasReadings         PermitGasTestReading[]   @relation("PermitGasTestRecorder")
+  permitFormsAsAreaIncharge PermitFormRecord[]       @relation("PermitFormAreaIncharge")
+  permitFormsCreated        PermitFormRecord[]       @relation("PermitFormCreatedBy")
   permitApprovalsLogged     PermitApproval[]         @relation("PermitApprover")
   permitsSuspendedByMe      PermitSuspension[]       @relation("PermitSuspendedBy")
   permitsResumedByMe        PermitSuspension[]       @relation("PermitResumedBy")
@@ -1320,6 +1322,9 @@ model Permit {
   deletedBy      String?
   deletionReason String?
 
+  /// Plant permit format record (JSL Common Work Permit), when the plant uses one.
+  formRecord PermitFormRecord?
+
   @@index([validTo, status])
   @@index([plantId, areaId, status])
   @@index([currentActiveFlraId])
@@ -1530,6 +1535,33 @@ model PermitGasTestReading {
   refreshDueBy     DateTime? // computed = recordedAt + refreshFrequencyMinutes
 
   @@index([permitId, recordedAt])
+}
+
+// A permit's plant-specific paper form, mirrored digitally (JSL Hisar "Common
+// Work Permit", IS 17893:2023). Created by prisma/apply-ptw-format-ddl.ts; the
+// backend owns it (app/models/ptw_format.py, app/services/ptw_formats). The
+// Permit row still carries what the platform reads; this row carries what only
+// the client's form has. `data` shape: ptw_formats/jsl_cwp.clean_record.
+model PermitFormRecord {
+  id             String   @id @default(cuid())
+  permitId       String   @unique
+  permit         Permit   @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  formatCode     String // "JSL_CWP"
+  formatVersion  Int
+  source         String   @default("DIGITAL") // DIGITAL | PAPER_SCAN
+  paperSerialNo  String?
+  unit           String? // HRD | CRD
+  areaInchargeId String?
+  areaIncharge   User?    @relation("PermitFormAreaIncharge", fields: [areaInchargeId], references: [id], onDelete: SetNull)
+  data           Json     @default("{}")
+  scanMeta       Json?
+  createdById    String
+  createdBy      User     @relation("PermitFormCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@index([formatCode])
+  @@index([areaInchargeId])
 }
 
 // Per-approval audit log. The legacy `issuerApprovedAt` / `safetyApprovedAt`

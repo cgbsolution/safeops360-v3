@@ -1,0 +1,515 @@
+"use client";
+
+// New permit for a plant on the JSL Common Work Permit (JSL Hisar). Two ways in:
+//   • Fill in the tool — the receiver completes the form and signs; it goes to
+//     the Issuer, then the Area In-charge (POST /api/ptw/formats/jsl/permits).
+//   • Digitise a paper permit — photograph the filled-in paper permit, have it
+//     read, check it beside the photos, and create the same digital permit
+//     (POST /api/ptw/formats/jsl/scan → /import). Its status mirrors what is
+//     signed on the paper; the photos are attached as the original.
+// Without the AI reading service the paper can still be typed in by hand.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, Camera, FileText, Keyboard, Loader2, RefreshCcw, ScanLine, Send, Trash2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectItem } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { uploadPermitPhoto } from "@/components/ptw/evidence-capture";
+import { ACCEPT, MAX_FILES, PermitCameraDialog, encodeForScan } from "@/components/ptw/scan-permit-dialog";
+import { readApiError } from "@/lib/client-errors";
+import { cn } from "@/lib/utils";
+import {
+  STAGE_LABEL,
+  emptyRecord,
+  paperStage,
+  toLocalInput,
+  type CheckResult,
+  type Issue,
+  type JslDefinition,
+  type Readiness,
+  type ScanResponse,
+  type ScanReview,
+} from "@/lib/ptw/jsl-cwp";
+import { IssueList, JslPermitForm, type JslDraft } from "./jsl-permit-form";
+
+type Option = { id: string; name: string };
+type Picked = { file: File; url: string };
+/** Opened from a HIRA hazard row's Create-PTW prompt. */
+export type JslHiraPrefill = {
+  hiraEntryId: string; hiraEntryHazardId: string; studyNumber: string | null;
+  areaId: string | null; location: string | null; scopeOfWork: string | null;
+};
+
+function blankDraft(): JslDraft {
+  const from = new Date();
+  from.setSeconds(0, 0);
+  from.setMinutes(Math.ceil(from.getMinutes() / 15) * 15);
+  const to = new Date(from.getTime() + 8 * 3_600_000);
+  return {
+    record: emptyRecord(), validFrom: toLocalInput(from), validTo: toLocalInput(to), location: "", workDescription: "",
+    areaId: null, issuerId: null, areaInchargeId: null, declarationAccepted: false, signature: null,
+    receiverId: null, paperSerialNo: "", signatures: {}, closureItems: {}, handover: [],
+  };
+}
+
+function draftFromReview(r: ScanReview): JslDraft {
+  return {
+    ...blankDraft(),
+    record: { ...emptyRecord(), ...r.record },
+    validFrom: r.validFrom ?? "", validTo: r.validTo ?? "",
+    location: r.location ?? "", workDescription: r.workDescription ?? "", areaId: r.areaId,
+    receiverId: r.people.receiver.userId, issuerId: r.people.issuer.userId, areaInchargeId: r.people.areaIncharge.userId,
+    paperSerialNo: r.paperSerialNo ?? "", signatures: r.signatures,
+    closureItems: Object.fromEntries(Object.entries(r.closure.items).map(([k, v]) => [k, v])),
+    handover: r.handover,
+  };
+}
+
+/** The server's verdict on the draft, refreshed shortly after each change. */
+function useJslCheck(draft: JslDraft | null) {
+  const [check, setCheck] = useState<CheckResult | null>(null);
+  const [checking, setChecking] = useState(false);
+  const seq = useRef(0);
+  useEffect(() => {
+    if (!draft) return;
+    const n = ++seq.current;
+    setChecking(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/ptw/formats/jsl/check", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            record: draft.record, validFrom: draft.validFrom || null, validTo: draft.validTo || null,
+            location: draft.location, workDescription: draft.workDescription,
+          }),
+        });
+        if (res.ok && n === seq.current) setCheck(await res.json());
+      } catch {
+        /* the next change re-checks; submit is checked by the server anyway */
+      } finally {
+        if (n === seq.current) setChecking(false);
+      }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [draft]);
+  return { check, checking };
+}
+
+/** Issues the form can't know about: people and the declaration (digital mode). */
+function digitalExtraIssues(d: JslDraft, userId: string): Issue[] {
+  const out: Issue[] = [];
+  if (!d.areaId) out.push({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
+  if (!d.issuerId || !d.areaInchargeId) out.push({ section: "declaration", message: "Name the Permit Issuer and the Area In-charge.", severity: "error" });
+  else if (new Set([userId, d.issuerId, d.areaInchargeId]).size < 3)
+    out.push({ section: "declaration", message: "Receiver, Issuer and Area In-charge must be three different people.", severity: "error" });
+  if (!d.declarationAccepted) out.push({ section: "declaration", message: "Read and accept the declaration.", severity: "error" });
+  if (!d.signature) out.push({ section: "declaration", message: "Sign the declaration.", severity: "error" });
+  return out;
+}
+
+async function issuesFrom422(res: Response, fallback: string): Promise<{ message: string; issues: Issue[] }> {
+  const text = await res.text().catch(() => "");
+  try {
+    const j = JSON.parse(text);
+    if (j?.detail && typeof j.detail === "object" && !Array.isArray(j.detail)) {
+      return { message: j.detail.message ?? fallback, issues: Array.isArray(j.detail.issues) ? j.detail.issues : [] };
+    }
+    if (typeof j?.detail === "string") return { message: j.detail, issues: [] };
+  } catch {
+    /* fall through */
+  }
+  return { message: fallback, issues: [] };
+}
+
+export function JslNewPermit({
+  def, readiness, plant, plants, areas, currentUser, initialMode, hira = null,
+}: {
+  def: JslDefinition;
+  readiness: Readiness;
+  plant: Option;
+  plants: Option[];
+  areas: Option[];
+  currentUser: { id: string; name: string };
+  initialMode: "digital" | "paper";
+  hira?: JslHiraPrefill | null;
+}) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"digital" | "paper">(initialMode);
+
+  return (
+    <div className="space-y-4">
+      {!readiness.ready && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span>{readiness.message ?? "The JSL permit format is not set up on this server yet."} Permits cannot be created until it is.</span>
+        </div>
+      )}
+      {plants.length > 1 && (
+        <div className="flex max-w-md items-center gap-2 text-sm">
+          <span className="shrink-0 text-slate-600">Plant</span>
+          <Select value={plant.id} aria-label="Plant" onValueChange={(v) => v && v !== plant.id && router.push(`/ptw/new?plantId=${encodeURIComponent(v)}`)}>
+            {plants.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+          </Select>
+        </div>
+      )}
+      <Tabs value={mode} onValueChange={(v) => setMode(v as "digital" | "paper")}>
+        <TabsList>
+          <TabsTrigger value="digital"><Keyboard size={14} className="mr-1.5" /> Fill in the tool</TabsTrigger>
+          <TabsTrigger value="paper"><ScanLine size={14} className="mr-1.5" /> Digitise a paper permit</TabsTrigger>
+        </TabsList>
+        <TabsContent value="digital" className="mt-4">
+          <DigitalPermit def={def} ready={readiness.ready} plant={plant} areas={areas} currentUser={currentUser} hira={hira} />
+        </TabsContent>
+        <TabsContent value="paper" className="mt-4">
+          <PaperPermit def={def} ready={readiness.ready} plant={plant} areas={areas} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// ── fill in the tool ─────────────────────────────────────────────────────────
+function DigitalPermit({ def, ready, plant, areas, currentUser, hira }: {
+  def: JslDefinition; ready: boolean; plant: Option; areas: Option[]; currentUser: { id: string; name: string };
+  hira: JslHiraPrefill | null;
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<JslDraft>(() => {
+    const d = blankDraft();
+    if (!hira) return d;
+    // Safety check 1 is "HIRA/JSA carried out & attached": the study it came from.
+    return {
+      ...d,
+      areaId: hira.areaId && areas.some((a) => a.id === hira.areaId) ? hira.areaId : null,
+      location: hira.location ?? "", workDescription: hira.scopeOfWork ?? "",
+      record: { ...d.record, safetyChecks: { S1: { answer: "YES", detail: hira.studyNumber } } },
+    };
+  });
+  const { check, checking } = useJslCheck(draft);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const issues = useMemo(() => [...(check?.issues ?? []), ...digitalExtraIssues(draft, currentUser.id)], [check, draft, currentUser.id]);
+  const blocking = issues.some((i) => i.severity === "error");
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ptw/formats/jsl/permits", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plantId: plant.id, record: draft.record, validFrom: draft.validFrom, validTo: draft.validTo,
+          location: draft.location, workDescription: draft.workDescription, areaId: draft.areaId,
+          issuerId: draft.issuerId, areaInchargeId: draft.areaInchargeId,
+          declaration: { accepted: draft.declarationAccepted, signatureImageBase64: draft.signature },
+          hiraEntryId: hira?.hiraEntryId ?? null, hiraEntryHazardId: hira?.hiraEntryHazardId ?? null,
+        }),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        router.push(`/ptw/${j.id}`);
+        return;
+      }
+      if (res.status === 422) setError((await issuesFrom422(res, "The permit is not complete")).message);
+      else setError(await readApiError(res, "The permit could not be created"));
+    } catch {
+      setError("Could not reach the server. Check the connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <JslPermitForm def={def} mode="digital" plantId={plant.id} areas={areas} draft={draft}
+        onChange={(p) => setDraft((d) => ({ ...d, ...p }))} check={check} receiverName={currentUser.name} />
+      <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
+        <Button type="button" onClick={submit} disabled={!ready || busy || blocking}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Sign and send to the Issuer
+        </Button>
+      </SubmitBar>
+    </div>
+  );
+}
+
+function SubmitBar({ issues, checking, verified, error, children }: {
+  issues: Issue[]; checking: boolean; verified: boolean; error: string | null; children: React.ReactNode;
+}) {
+  return (
+    <div className="sticky bottom-0 z-10 space-y-2 border-t border-slate-200 bg-white/95 py-3 backdrop-blur">
+      <IssueList issues={issues} checking={checking} verified={verified} />
+      {error && (
+        <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span className="whitespace-pre-wrap">{error}</span>
+        </div>
+      )}
+      <div className="flex justify-end">{children}</div>
+    </div>
+  );
+}
+
+// ── digitise a paper permit ──────────────────────────────────────────────────
+function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: boolean; plant: Option; areas: Option[] }) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<Picked[]>([]);
+  const [stage, setStage] = useState<"pick" | "reading" | "review">("pick");
+  const [review, setReview] = useState<ScanReview | null>(null);
+  const [draft, setDraft] = useState<JslDraft | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ id: string; failed: string[] } | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const { check, checking } = useJslCheck(draft);
+
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const addFiles = useCallback((files: File[]) => {
+    const ok = files.filter((f) => ACCEPT.split(",").includes(f.type));
+    let msg: string | null = ok.length < files.length ? "Only JPEG, PNG, WebP photos or a PDF can be read." : null;
+    setPicked((prev) => {
+      let next = [...prev, ...ok.map((f) => {
+        const url = URL.createObjectURL(f);
+        urls.current.push(url);
+        return { file: f, url };
+      })];
+      const pdfs = next.filter((p) => p.file.type === "application/pdf");
+      if (pdfs.length && next.length > 1) {
+        msg = "Send one PDF on its own, or up to four photos. Kept the PDF.";
+        next = pdfs.slice(-1);
+      }
+      if (next.length > MAX_FILES) {
+        msg = `Up to ${MAX_FILES} photos of one permit (front and back).`;
+        next = next.slice(0, MAX_FILES);
+      }
+      return next;
+    });
+    setPickError(msg);
+  }, []);
+
+  async function read() {
+    if (!picked.length) return;
+    setStage("reading");
+    setPickError(null);
+    try {
+      const files = await encodeForScan(picked.map((p) => p.file));
+      const res = await fetch("/api/ptw/formats/jsl/scan", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plantId: plant.id, files }),
+      });
+      if (!res.ok) throw new Error(await readApiError(res, "The permit could not be read"));
+      const j = (await res.json()) as ScanResponse;
+      if (!j.ok) throw new Error(j.message);
+      setReview(j);
+      setDraft(draftFromReview(j));
+      setStage("review");
+    } catch (e: any) {
+      setPickError(e?.message ?? "The permit could not be read");
+      setStage("pick");
+    }
+  }
+
+  function byHand() {
+    setReview(null);
+    setDraft({ ...blankDraft(), validFrom: "", validTo: "" });
+    setStage("review");
+  }
+
+  function restart() {
+    setReview(null);
+    setDraft(null);
+    setError(null);
+    setStage("pick");
+  }
+
+  async function create() {
+    if (!draft) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ptw/formats/jsl/import", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plantId: plant.id, record: draft.record, validFrom: draft.validFrom, validTo: draft.validTo,
+          location: draft.location, workDescription: draft.workDescription, areaId: draft.areaId,
+          receiverId: draft.receiverId, issuerId: draft.issuerId, areaInchargeId: draft.areaInchargeId,
+          paperSerialNo: draft.paperSerialNo || null, signatures: draft.signatures,
+          closure: { items: draft.closureItems }, handover: draft.handover,
+          scanMeta: review
+            ? { read: true, flagged: review.flagged, warnings: review.warnings.slice(0, 20), source: review.source }
+            : { read: false, files: picked.length },
+        }),
+      });
+      if (!res.ok) {
+        setError(res.status === 422 ? (await issuesFrom422(res, "The permit is not complete")).message
+          : await readApiError(res, "The permit could not be created"));
+        return;
+      }
+      const j = await res.json();
+      const failed: string[] = [];
+      for (const p of picked) {
+        try { await uploadPermitPhoto(j.id, p.file, "SOURCE_SCAN"); } catch { failed.push(p.file.name); }
+      }
+      if (failed.length) setCreated({ id: j.id, failed });
+      else router.push(`/ptw/${j.id}`);
+    } catch {
+      setError("Could not reach the server. Check the connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (created) {
+    return (
+      <Card className="border-amber-300">
+        <CardHeader>
+          <CardTitle className="text-base">Permit created, but the scan was not attached</CardTitle>
+          <CardDescription>
+            These files could not be uploaded: {created.failed.join(", ")}. Attach them from the permit page so the original stays with the record.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button type="button" onClick={() => router.push(`/ptw/${created.id}`)}>Open the permit</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (stage !== "review" || !draft) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base"><ScanLine size={18} /> Scan the filled-in paper permit</CardTitle>
+          <CardDescription>
+            Photograph the front and the back side (up to {MAX_FILES} photos) or upload a PDF. You check everything that was read
+            before the digital permit is created. Its status follows the signatures on the paper.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {pickError && (
+            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span>{pickError}</span>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={stage === "reading"}>
+              <Upload size={14} /> Upload photos or PDF
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setCameraOpen(true)} disabled={stage === "reading"}>
+              <Camera size={14} /> Use camera
+            </Button>
+            <Input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden"
+              onChange={(e) => {
+                const files = e.target.files ? Array.from(e.target.files) : [];
+                e.target.value = "";
+                if (files.length) addFiles(files);
+              }} />
+          </div>
+          {picked.length > 0 && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {picked.map((p, i) => (
+                <div key={p.url} className="relative aspect-[3/4] overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                  {p.file.type === "application/pdf" ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-slate-600">
+                      <FileText size={28} /> <span className="line-clamp-2 break-all">{p.file.name}</span>
+                    </div>
+                  ) : (
+                    <Image src={p.url} alt={`Page ${i + 1}`} fill unoptimized className="object-cover" />
+                  )}
+                  <Button type="button" size="icon" variant="outline" className="absolute right-1 top-1 h-7 w-7"
+                    aria-label="Remove" disabled={stage === "reading"}
+                    onClick={() => setPicked((prev) => prev.filter((x) => x !== p))}>
+                    <Trash2 size={12} />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {stage === "reading" && (
+            <div className="flex items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
+              <Loader2 size={16} className="animate-spin" /> Reading both sides of the permit. This takes up to about 25 seconds.
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Button type="button" variant="link" className="px-0" onClick={byHand} disabled={stage === "reading"}>
+              <Keyboard size={14} /> Type it in from the paper instead
+            </Button>
+            <Button type="button" onClick={read} disabled={!picked.length || stage === "reading"}>
+              {stage === "reading" ? <Loader2 size={14} className="animate-spin" /> : <ScanLine size={14} />} Read the permit
+            </Button>
+          </div>
+        </CardContent>
+        <PermitCameraDialog open={cameraOpen} onOpenChange={setCameraOpen}
+          remaining={MAX_FILES - picked.filter((p) => p.file.type !== "application/pdf").length}
+          onCapture={addFiles} />
+      </Card>
+    );
+  }
+
+  const stageNow = paperStage(draft.signatures);
+  const peopleMissing = !draft.receiverId || !draft.issuerId || !draft.areaInchargeId;
+  const serverIssues = check?.issues ?? [];
+  // Unsigned by the issuer: it goes to them in the tool, so the form must be complete.
+  const issues: Issue[] = stageNow === "ISSUER" ? [...serverIssues] : serverIssues.map((i) => ({ ...i, severity: "warning" as const }));
+  if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
+  if (!draft.areaId) issues.unshift({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
+  const blocking = issues.some((i) => i.severity === "error");
+
+  return (
+    <div className={cn("grid gap-4", picked.length > 0 && "xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]")}>
+      {picked.length > 0 && (
+        <div className="space-y-2 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-auto">
+          {picked.map((p, i) => p.file.type === "application/pdf" ? (
+            <iframe key={p.url} src={p.url} title="Scanned permit PDF" className="h-[80vh] w-full rounded-lg border" />
+          ) : (
+            <div key={p.url} className="relative aspect-[3/4] w-full overflow-hidden rounded-lg border bg-white">
+              <Image src={p.url} alt={`Scanned page ${i + 1}`} fill unoptimized className="object-contain" />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="space-y-4">
+        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} onRestart={restart} />
+        <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} draft={draft}
+          onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
+        <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
+          <Button type="button" onClick={create} disabled={!ready || busy || blocking}>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Create the digital permit
+          </Button>
+        </SubmitBar>
+      </div>
+    </div>
+  );
+}
+
+function ReviewSummary({ review, stageLabel, onRestart }: { review: ScanReview | null; stageLabel: string; onRestart: () => void }) {
+  return (
+    <Card>
+      <CardContent className="space-y-2 pt-5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-medium text-slate-800">
+            {review ? (review.flagged ? `${review.flagged} item${review.flagged === 1 ? "" : "s"} to check against the paper` : "Everything was read clearly. Still compare it with the paper.")
+              : "Typing in a paper permit"}
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={onRestart}><RefreshCcw size={14} /> Start again</Button>
+        </div>
+        <div className="text-slate-600">Starts as: <span className="font-medium text-slate-800">{stageLabel}</span></div>
+        {review?.source.textOnly && (
+          <div className="text-xs text-amber-800">The PDF was read from its text layer only, so ticks and handwriting may be missing.</div>
+        )}
+        {review && review.warnings.length > 0 && (
+          <ul className="list-disc space-y-0.5 rounded-md border border-slate-200 bg-slate-50 py-2 pl-6 pr-3 text-xs text-slate-700">
+            {review.warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        )}
+        {review?.notes && <div className="text-xs text-slate-500">Reader&apos;s note: {review.notes}</div>}
+      </CardContent>
+    </Card>
+  );
+}
