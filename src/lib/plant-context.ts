@@ -53,7 +53,9 @@ export async function resolvePlantContext(
   if (urlPlantId) {
     resolved = urlPlantId;
     isOverride = true;
-  } else if (sessionPlantId) {
+  } else if (sessionPlantId && (plants.length === 0 || plants.some((p) => p.id === sessionPlantId))) {
+    // The home plant, unless it has been archived (study-options lists only
+    // active plants): then fall through to the first plant that is listed.
     resolved = sessionPlantId;
   } else if (plants.length > 0) {
     resolved = plants[0].id;

@@ -5,13 +5,14 @@ import { HiraSuggestionsPanel } from "@/components/hira/hira-suggestions-panel";
 import { PanelBoundary } from "@/components/ui/panel-boundary";
 import { requirePermission } from "@/lib/auth/server";
 import { SITE_SAFETY_CHECK, FLRA_TOOLTIP } from "@/lib/flra/terminology";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewFLRAPage(props: { searchParams: Promise<{ permitId?: string }> }) {
   const searchParams = await props.searchParams;
   await requirePermission("FLRA.CREATE");
-  const plants = await prisma.plant.findMany({ orderBy: { name: "asc" } });
+  const plants = await prisma.plant.findMany({ where: ACTIVE_PLANT, orderBy: { name: "asc" } });
   const permit = searchParams.permitId
     ? await prisma.permit.findUnique({
         where: { id: searchParams.permitId },

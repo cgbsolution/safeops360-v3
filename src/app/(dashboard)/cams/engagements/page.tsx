@@ -11,6 +11,7 @@ import {
 } from "../lib-cams";
 import { ScheduleEngagementButton } from "./schedule-engagement";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export default async function EngagementsPage(props: {
       backendFetch<EngagementListResponse>("/api/cams/engagements", { query }),
       backendFetch<AuditType[]>("/api/cams/audit-types", { query: { activeOnly: true } }),
       backendFetch<{ items: Template[] }>("/api/cams/templates", { query: { status: "APPROVED" } }).then((r) => r.items),
-      prisma.plant.findMany({ select: { id: true, name: true, code: true }, orderBy: { code: "asc" } }).catch(() => []),
+      prisma.plant.findMany({ where: ACTIVE_PLANT, select: { id: true, name: true, code: true }, orderBy: { code: "asc" } }).catch(() => []),
     ]);
   } catch (e: any) {
     error = e?.message ?? "Failed to load engagements";

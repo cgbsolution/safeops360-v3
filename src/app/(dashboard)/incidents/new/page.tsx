@@ -2,12 +2,13 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { IncidentForm } from "../incident-form";
 import { requirePermission } from "@/lib/auth/server";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewIncidentPage() {
   await requirePermission("INCIDENT.CREATE");
-  const plants = await prisma.plant.findMany({ include: { areas: true }, orderBy: { name: "asc" } });
+  const plants = await prisma.plant.findMany({ where: ACTIVE_PLANT, include: { areas: true }, orderBy: { name: "asc" } });
 
   return (
     <div className="max-w-4xl">

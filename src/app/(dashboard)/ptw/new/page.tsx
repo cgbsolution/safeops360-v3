@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth/server";
 import { backendFetch } from "@/lib/backend/fetch";
 import { JslNewPermit } from "@/components/ptw/jsl/jsl-new-permit";
 import type { FormatForPlant } from "@/lib/ptw/jsl-cwp";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function NewPermitPage(
 ) {
   const user = await requirePermission("PTW.CREATE");
   const searchParams = await props.searchParams;
-  const plants = await prisma.plant.findMany({ include: { areas: true }, orderBy: { name: "asc" } });
+  const plants = await prisma.plant.findMany({ where: ACTIVE_PLANT, include: { areas: true }, orderBy: { name: "asc" } });
 
   // Default the wizard to the originator's home plant. The session carries it,
   // but fall back to a DB lookup if it's missing so the wizard never opens on
@@ -26,6 +27,8 @@ export default async function NewPermitPage(
     });
     defaultPlantId = me?.plantId ?? null;
   }
+  // An archived home plant is not offered, so don't open the wizard on it.
+  if (defaultPlantId && !plants.some((p) => p.id === defaultPlantId)) defaultPlantId = null;
   // ?plantId= wins: the JSL form's plant switcher and the standard wizard's
   // hand-over both navigate here with it.
   if (searchParams.plantId && plants.some((p) => p.id === searchParams.plantId)) {

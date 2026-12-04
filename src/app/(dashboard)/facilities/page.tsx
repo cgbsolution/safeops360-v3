@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Warehouse } from "lucide-react";
 import { backendFetch } from "@/lib/backend/fetch";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { requirePermission } from "@/lib/auth/server";
 import { Can } from "@/components/auth/can";
@@ -43,14 +44,20 @@ export default async function FacilitiesPage(props: {
         breadcrumbs={[{ label: "Facilities" }]}
         description="Every factory profile in one group view — buildings, workforce and statutory identity, with live audit & CAPA roll-ups wiring in next."
         action={
-          <Can permission="FACILITY.CREATE">
-            <Link
-              href="/facilities/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary-700 px-3 py-2 text-sm font-medium text-white hover:bg-primary-800"
-            >
-              <Plus size={16} /> Add Factory
-            </Link>
-          </Can>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/facilities/plants">
+                <Warehouse size={16} className="mr-1" /> Plants &amp; settings
+              </Link>
+            </Button>
+            <Can permission="FACILITY.CREATE">
+              <Button asChild>
+                <Link href="/facilities/new">
+                  <Plus size={16} className="mr-1" /> Add Factory
+                </Link>
+              </Button>
+            </Can>
+          </div>
         }
       />
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { requirePermission } from "@/lib/auth/server";
 import { SlaMatrixEditor, type SlaConfig, type CategoryGroupRow } from "./sla-matrix-editor";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function ObservationSlaPage(props: {
       () => [] as CategoryGroupRow[]
     ),
     prisma.plant.findMany({
+      where: ACTIVE_PLANT,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" }
     })

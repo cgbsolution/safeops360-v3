@@ -11,6 +11,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-workflows": "tsx prisma/seed-workflows.ts",
     "db:apply-ptw-format": "tsx prisma/apply-ptw-format-ddl.ts",
+    "db:apply-plant-archive": "tsx prisma/apply-plant-archive-ddl.ts",
     "db:seed-rbac": "tsx prisma/seed-rbac.ts",
     "db:patch-maintenance-head-near-miss": "tsx prisma/patch-maintenance-head-near-miss.ts",
     "db:seed-agents": "tsx prisma/seed-agents.ts",

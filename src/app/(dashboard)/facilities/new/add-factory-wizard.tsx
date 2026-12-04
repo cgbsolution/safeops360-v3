@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
+import { EMPTY_PLANT_FORM, PlantIdentityFields, plantFormComplete, type PlantFormValues } from "@/components/plants/plant-identity-fields";
+import { joinPlantName, plantApi, type PlantBase } from "@/lib/plants/plant-admin";
 import {
   BUILDING_TYPES,
   BUILDING_TYPE_LABEL,
@@ -52,22 +56,46 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
+export function AddFactoryWizard({
+  sites,
+  initialSiteId,
+  canCreatePlant = false,
+  unitTypes = [],
+}: {
+  sites: SiteOption[];
+  initialSiteId?: string;
+  canCreatePlant?: boolean;
+  unitTypes?: string[];
+}) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const initialSite = sites.find((s) => s.id === initialSiteId);
+  const freeSites = sites.filter((s) => !s.linked);
+
+  // ── site: an existing plant, or a new one created on save ──
+  // A factory profile always sits on exactly one plant (siteId, 1:1). With no
+  // free plant left, someone allowed to add plants starts on "new".
+  const [siteMode, setSiteMode] = useState<"existing" | "new">(
+    !initialSite && freeSites.length === 0 && canCreatePlant ? "new" : "existing",
+  );
+  const [newPlant, setNewPlant] = useState<PlantFormValues>(EMPTY_PLANT_FORM);
+  // Set once the new plant is saved, so a failed profile save can be retried
+  // without adding the plant twice.
+  const [createdPlant, setCreatedPlant] = useState<PlantBase | null>(null);
+
   // ── form state ──
-  const [siteId, setSiteId] = useState("");
+  const [siteId, setSiteId] = useState(initialSite?.id ?? "");
   const [factoryName, setFactoryName] = useState("");
   const [factoryCode, setFactoryCode] = useState("");
   const [status, setStatus] = useState<FactoryStatus>("OPERATIONAL");
   const [ownershipType, setOwnershipType] = useState<OwnershipType>("OWNED");
   const [primaryIndustry, setPrimaryIndustry] = useState("Garments / Textile");
   const [addressLine, setAddressLine] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
+  const [city, setCity] = useState(initialSite?.location ?? "");
+  const [state, setState] = useState(initialSite?.state ?? "");
   const [pincode, setPincode] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -106,6 +134,18 @@ export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
     }
   };
 
+  // While the new plant is being typed, the profile's name, city and state
+  // follow it, until someone edits them by hand.
+  const onNewPlantChange = (next: PlantFormValues) => {
+    const prevName = newPlant.shortName.trim() ? joinPlantName(newPlant.shortName, newPlant.title) : "";
+    if (!factoryName.trim() || factoryName === prevName) {
+      setFactoryName(next.shortName.trim() ? joinPlantName(next.shortName, next.title) : "");
+    }
+    if (!city.trim() || city === newPlant.location) setCity(next.location);
+    if (!state.trim() || state === newPlant.state) setState(next.state);
+    setNewPlant(next);
+  };
+
   const num = (v: string): number | null => {
     if (v.trim() === "") return null;
     const n = Number(v);
@@ -123,13 +163,39 @@ export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
     </Field>
   );
 
-  const canNext0 = siteId !== "" && factoryName.trim().length >= 2;
+  const siteReady = siteMode === "new" ? !!createdPlant || plantFormComplete(newPlant, true) : siteId !== "";
+  const canNext0 = siteReady && factoryName.trim().length >= 2;
 
   async function submit() {
     setSubmitting(true);
     setError(null);
+
+    // 1. The plant: the one picked, or the new one (saved once).
+    let sid = siteId;
+    let plantNote = "";
+    if (siteMode === "new") {
+      if (createdPlant) {
+        sid = createdPlant.id;
+      } else {
+        try {
+          const created = await plantApi<PlantBase>("", {
+            method: "POST",
+            json: { ...newPlant, areas: [], departments: [] },
+          });
+          setCreatedPlant(created);
+          sid = created.id;
+        } catch (e: any) {
+          setError(e?.message ?? "Could not add the plant");
+          setSubmitting(false);
+          return;
+        }
+      }
+      plantNote = `Plant ${createdPlant?.code ?? newPlant.code} was added. `;
+    }
+
+    // 2. The factory profile on it.
     const payload = {
-      siteId,
+      siteId: sid,
       factoryName,
       factoryCode: factoryCode.trim() || undefined,
       status,
@@ -183,12 +249,23 @@ export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
       router.push(`/facilities/${created.id}`);
       router.refresh();
     } catch (e: any) {
-      setError(e?.message ?? "Failed to create factory profile");
+      const msg = e?.message ?? "Failed to create factory profile";
+      setError(plantNote ? `${plantNote}The factory profile was not saved: ${msg}. Fix it and save again; the plant will not be added twice.` : msg);
       setSubmitting(false);
     }
   }
 
   const selectedSite = sites.find((s) => s.id === siteId);
+  const siteLabel =
+    siteMode === "new"
+      ? createdPlant
+        ? `${createdPlant.code} — ${createdPlant.name} (added)`
+        : newPlant.code
+          ? `New: ${newPlant.code} — ${joinPlantName(newPlant.shortName, newPlant.title)}`
+          : "—"
+      : selectedSite
+        ? `${selectedSite.code} — ${selectedSite.name}`
+        : "—";
 
   return (
     <div className="max-w-3xl">
@@ -214,18 +291,74 @@ export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
         {/* ── Step 1: Identity & Location ── */}
         {step === 0 && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Field label="Site (1:1 link — required)">
-                <Select value={siteId} onChange={(e) => onPickSite(e.target.value)}>
-                  <SelectItem value="">Select a site…</SelectItem>
-                  {sites.map((s) => (
-                    <SelectItem key={s.id} value={s.id} disabled={s.linked}>
-                      {s.code} — {s.name}
-                      {s.linked ? " (already linked)" : ""}
-                    </SelectItem>
-                  ))}
-                </Select>
-              </Field>
+            <div className="space-y-3 sm:col-span-2">
+              {canCreatePlant ? (
+                <RadioGroup
+                  value={siteMode}
+                  onValueChange={(v) => setSiteMode(v as "existing" | "new")}
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  disabled={!!createdPlant}
+                >
+                  <Label htmlFor="site-existing" className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 font-normal">
+                    <RadioGroupItem id="site-existing" value="existing" className="mt-0.5" />
+                    <span>
+                      <span className="block text-sm font-medium text-slate-800">An existing plant</span>
+                      <span className="block text-xs text-slate-500">
+                        {freeSites.length} plant{freeSites.length === 1 ? "" : "s"} without a factory profile yet.
+                      </span>
+                    </span>
+                  </Label>
+                  <Label htmlFor="site-new" className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 font-normal">
+                    <RadioGroupItem id="site-new" value="new" className="mt-0.5" />
+                    <span>
+                      <span className="block text-sm font-medium text-slate-800">A new plant</span>
+                      <span className="block text-xs text-slate-500">Adds the plant (site) and its factory profile together.</span>
+                    </span>
+                  </Label>
+                </RadioGroup>
+              ) : null}
+
+              {siteMode === "existing" ? (
+                <Field label="Plant (each plant has one factory profile) *">
+                  <Select value={siteId} onChange={(e) => onPickSite(e.target.value)}>
+                    <SelectItem value="">Select a plant…</SelectItem>
+                    {sites.map((s) => (
+                      <SelectItem key={s.id} value={s.id} disabled={s.linked}>
+                        {s.code} — {s.name}
+                        {s.linked ? " (already has a profile)" : ""}
+                      </SelectItem>
+                    ))}
+                  </Select>
+                  {freeSites.length === 0 ? (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Every plant already has a factory profile.{" "}
+                      {canCreatePlant ? "Choose “A new plant” above." : "Ask an administrator to add the plant first."}
+                    </p>
+                  ) : null}
+                </Field>
+              ) : createdPlant ? (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  Plant <strong>{createdPlant.code}</strong> ({createdPlant.name}) has been added. Its areas, departments and
+                  people can be set up from{" "}
+                  <Link href={`/facilities/plants/${createdPlant.id}`} className="font-medium underline">
+                    Plant settings
+                  </Link>
+                  .
+                </div>
+              ) : (
+                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                  <PlantIdentityFields
+                    values={newPlant}
+                    onChange={onNewPlantChange}
+                    unitTypes={unitTypes}
+                    codeEditable
+                    idPrefix="wizard-plant"
+                  />
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    Areas, departments and who can work here are set up from Plant settings once it is saved.
+                  </p>
+                </div>
+              )}
             </div>
             <Field label="Factory name *">
               <Input value={factoryName} onChange={(e) => setFactoryName(e.target.value)} placeholder="Meridian Apparel — Tirupur 1" />
@@ -497,7 +630,7 @@ export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
         {step === 5 && (
           <div className="space-y-3 text-sm">
             <div className="grid grid-cols-2 gap-3">
-              <Review label="Site">{selectedSite ? `${selectedSite.code} — ${selectedSite.name}` : "—"}</Review>
+              <Review label="Plant">{siteLabel}</Review>
               <Review label="Factory">{factoryName || "—"}</Review>
               <Review label="Code">{factoryCode || "auto"}</Review>
               <Review label="Status">{titleCase(status)}</Review>
@@ -542,7 +675,11 @@ export function AddFactoryWizard({ sites }: { sites: SiteOption[] }) {
             disabled={submitting || !canNext0}
             onClick={submit}
           >
-            {submitting ? "Creating…" : "Create factory profile"}
+            {submitting
+              ? "Creating…"
+              : siteMode === "new" && !createdPlant
+                ? "Add plant and factory profile"
+                : "Create factory profile"}
           </Button>
         )}
       </div>

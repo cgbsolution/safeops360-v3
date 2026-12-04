@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { ProgramForm } from "../../program-form";
 import { requirePermission } from "@/lib/auth/server";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -12,14 +13,14 @@ export default async function EditTrainingProgramPage(props: {
   await requirePermission("TRAINING.UPDATE");
   const params = await props.params;
 
-  const [program, plants] = await Promise.all([
-    prisma.trainingProgram.findUnique({ where: { id: params.id } }),
-    prisma.plant.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: "asc" }
-    })
-  ]);
+  const program = await prisma.trainingProgram.findUnique({ where: { id: params.id } });
   if (!program) return notFound();
+  // Active plants, plus the program's own plant if that has since been archived.
+  const plants = await prisma.plant.findMany({
+    where: program.plantId ? { OR: [ACTIVE_PLANT, { id: program.plantId }] } : ACTIVE_PLANT,
+    select: { id: true, name: true },
+    orderBy: { name: "asc" }
+  });
 
   return (
     <div className="max-w-5xl">

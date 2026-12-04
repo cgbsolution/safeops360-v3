@@ -17,6 +17,7 @@ import {
   BellRing,
   Boxes,
   Building2,
+  Warehouse,
   CalendarDays,
   CalendarRange,
   ChevronRight,
@@ -369,6 +370,9 @@ const SECTIONS: NavSection[] = [
     label: "Facilities",
     items: [
       { href: "/facilities", label: "Consolidated Dashboard", icon: Factory, permission: "FACILITY.READ", exact: true },
+      // Plants = the factory sites themselves: add / edit / archive / delete,
+      // areas, departments, who can reach each one.
+      { href: "/facilities/plants", label: "Plants & Settings", icon: Warehouse, permission: "FACILITY.READ" },
       { href: "/facilities/social-compliance", label: "Workforce & SA8000", icon: Users, permission: "FACILITY.READ" },
       { href: "/facilities/certifications", label: "Certifications Register", icon: ScrollText, permission: "FACILITY.READ" },
       { href: "/facilities/map", label: "Facilities Map", icon: MapPin, permission: "FACILITY.READ" },

@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/page-header";
 import { requirePermission } from "@/lib/auth/server";
 import { getAccessiblePlantIds } from "@/lib/dashboard/scope";
 import { NewSubmissionForm } from "./new-submission-form";
+import { ACTIVE_PLANT } from "@/lib/plants/plant-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export default async function NewManhoursPage() {
   await requirePermission("MANHOURS.CREATE");
   const accessibleIds = await getAccessiblePlantIds("MANHOURS.READ");
   const plants = await prisma.plant.findMany({
-    where: accessibleIds ? { id: { in: accessibleIds } } : undefined,
+    where: { ...ACTIVE_PLANT, ...(accessibleIds ? { id: { in: accessibleIds } } : {}) },
     orderBy: { name: "asc" },
     select: { id: true, name: true, code: true }
   });

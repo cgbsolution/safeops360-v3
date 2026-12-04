@@ -312,6 +312,10 @@ model Plant {
   state     String
   unitType  String // "Integrated", "Grinding", "Packing"
   createdAt DateTime @default(now())
+  // Facilities → Plants: an archived plant keeps every record but leaves the
+  // plant pickers. Column added by prisma/apply-plant-archive-ddl.ts.
+  archivedAt   DateTime?
+  archivedById String?
 
   users               User[]
   areas               Area[]

@@ -298,7 +298,9 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               // crashes the audit-trail render.
               performedBy: toParty(h.performedBy)
             }))}
-            pendingTasks={instance.pendingTasks.map((t) => ({
+            // Only open tasks: once the last step is done its completed task
+            // still sits at the current step and read as "Awaiting action".
+            pendingTasks={instance.pendingTasks.filter((t) => OPEN_TASK_STATUSES.includes(t.status)).map((t) => ({
               id: t.id,
               stepId: t.stepId,
               stepName: t.stepName,

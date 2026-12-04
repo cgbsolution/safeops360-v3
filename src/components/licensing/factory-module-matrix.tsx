@@ -29,10 +29,17 @@ type Row = { enabled: boolean; from: string; until: string };
 // ISO datetime (or null) → YYYY-MM-DD for the date input.
 const toDateInput = (iso: string | null): string => (iso ? iso.slice(0, 10) : "");
 
-export function FactoryModuleMatrix({ onSaved }: { onSaved?: () => void | Promise<void> }) {
+export function FactoryModuleMatrix({
+  onSaved,
+  plantId,
+}: {
+  onSaved?: () => void | Promise<void>;
+  /** Lock the matrix to one factory (Facilities → Plants → Modules): no picker. */
+  plantId?: string;
+}) {
   const [modules, setModules] = useState<MatrixModule[]>([]);
   const [factories, setFactories] = useState<MatrixFactory[]>([]);
-  const [selected, setSelected] = useState<string>("");
+  const [selected, setSelected] = useState<string>(plantId ?? "");
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -133,21 +140,27 @@ export function FactoryModuleMatrix({ onSaved }: { onSaved?: () => void | Promis
           <div className="text-sm text-slate-500">Loading…</div>
         ) : factories.length === 0 ? (
           <div className="text-sm text-slate-500">No factories found.</div>
+        ) : plantId && !factories.some((f) => f.id === plantId) ? (
+          <div className="text-sm text-slate-500">This factory isn&apos;t available for module allocation (it may be archived).</div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-3">
-              <Label className="text-sm font-normal text-slate-600">Factory</Label>
-              <Select
-                value={selected}
-                onChange={(e) => setSelected(e.target.value)}
-                className="h-auto w-auto rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              >
-                {factories.map((f) => (
-                  <SelectItem key={f.id} value={f.id}>
-                    {f.name} ({f.code})
-                  </SelectItem>
-                ))}
-              </Select>
+              {plantId ? null : (
+                <>
+                  <Label className="text-sm font-normal text-slate-600">Factory</Label>
+                  <Select
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                    className="h-auto w-auto rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  >
+                    {factories.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.name} ({f.code})
+                      </SelectItem>
+                    ))}
+                  </Select>
+                </>
+              )}
               <span className="text-xs text-slate-500">{enabledCount}/{modules.length} enabled</span>
             </div>
 
