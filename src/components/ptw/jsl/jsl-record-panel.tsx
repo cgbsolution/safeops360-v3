@@ -6,7 +6,7 @@
 // which also feeds the platform's own gas readings and auto-suspends on a bad
 // reading). Signatures say whether they were given on paper or in the tool.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, ChevronDown, FileText, Loader2, Plus, Star, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -18,19 +18,71 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { readApiError } from "@/lib/client-errors";
-import { cn, formatDateTime } from "@/lib/utils";
-import { SIGNATURE_KEYS, SECTION_LABEL, issuesBySection, num, type JslDefinition, type PermitFormView } from "@/lib/ptw/jsl-cwp";
+import { cn } from "@/lib/utils";
+import { SIGNATURE_KEYS, SECTION_LABEL, issuesBySection, num, plantTimeText, type JslDefinition, type PermitFormView } from "@/lib/ptw/jsl-cwp";
 import { EmergencyNote } from "./jsl-permit-form";
 
 type View = Extract<PermitFormView, { format: string }>;
 
 const TERMINAL = ["CLOSED", "CANCELLED", "REJECTED"];
 
-function when(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : formatDateTime(d);
+type ScanFile = { id: string; fileName: string; mimeType: string };
+
+/** The scanned paper the permit was digitised from (attachments of category SOURCE_SCAN). */
+function PaperOriginal({ permitId }: { permitId: string }) {
+  const [files, setFiles] = useState<ScanFile[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => {
+    let off = false;
+    fetch(`/api/ptw/${permitId}/attachments`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(await readApiError(r, "The scanned paper could not be listed"));
+        const j = await r.json();
+        const scans = ((j.items ?? []) as (ScanFile & { category: string })[]).filter((a) => a.category === "SOURCE_SCAN");
+        if (!off) setFiles(scans.reverse()); // listed newest first; pages were uploaded in order
+      })
+      .catch((e: Error) => { if (!off) setError(e.message); });
+    return () => { off = true; };
+  }, [permitId]);
+
+  async function openFile(id: string) {
+    // Open the tab now (inside the click) so a popup blocker lets it through.
+    const tab = window.open("", "_blank");
+    setOpening(id);
+    setError(null);
+    try {
+      const r = await fetch(`/api/ptw/${permitId}/attachments/${id}/download?inline=1`);
+      if (!r.ok) throw new Error(await readApiError(r, "The scan could not be opened"));
+      const { url } = await r.json();
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    } catch (e: any) {
+      tab?.close();
+      setError(e?.message ?? "The scan could not be opened");
+    } finally {
+      setOpening(null);
+    }
+  }
+
+  if (files === null && !error) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+      <span className="text-xs font-medium text-slate-600">Original paper permit:</span>
+      {files && files.length === 0 && <span className="text-xs text-slate-500">no scan is attached to this permit.</span>}
+      {files?.map((f, i) => (
+        <Button key={f.id} type="button" size="sm" variant="outline" className="h-7" disabled={opening === f.id}
+          onClick={() => openFile(f.id)} title={f.fileName}>
+          {opening === f.id ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
+          {f.mimeType === "application/pdf" ? "PDF" : files.length === 1 ? "Scan" : `Page ${i + 1}`}
+        </Button>
+      ))}
+      {error && <span className="text-xs text-amber-800">{error}</span>}
+    </div>
+  );
 }
+
+const when = plantTimeText;
 
 export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
   permitId: string;
@@ -60,6 +112,7 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
+        {view.source === "PAPER_SCAN" && <PaperOriginal permitId={permitId} />}
         <div>
           <div className="text-xs font-medium text-slate-500">Type of work</div>
           <div className="text-slate-800">

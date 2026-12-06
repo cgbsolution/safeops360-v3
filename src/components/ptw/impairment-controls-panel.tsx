@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { readApiError } from "@/lib/client-errors";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 type Controls = {
   effect: "allow" | "require_controls" | "block_new";
@@ -79,7 +80,7 @@ export function ImpairmentControlsPanel({ permitId }: { permitId: string }) {
               <div className="min-w-[180px] flex-1">
                 <div className="font-medium">{c.label}{c.needsFireOfficer && <span className="ml-1 text-xs text-slate-500">(Fire Officer)</span>}</div>
                 <div className="text-xs text-slate-500">
-                  {c.satisfied ? `Recorded${c.satisfiedBy ? ` by ${c.satisfiedBy}` : ""}${c.satisfiedAt ? ` · ${new Date(c.satisfiedAt).toLocaleString("en-GB")}` : ""}${c.note ? ` · ${c.note}` : ""}` : "Not recorded"}
+                  {c.satisfied ? `Recorded${c.satisfiedBy ? ` by ${c.satisfiedBy}` : ""}${c.satisfiedAt ? ` · ${new Date(c.satisfiedAt).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE })}` : ""}${c.note ? ` · ${c.note}` : ""}` : "Not recorded"}
                 </div>
               </div>
               {!c.satisfied && (

@@ -2,8 +2,14 @@
 //
 // Each photo is downscaled to a JPEG (long edge <= 1600 px) before it is sent,
 // so a few phone photos stay well under the 4.5 MB request limit of the chat
-// proxy and the model gets a sharp enough image. The original file is kept so
-// the New Observation form can save the full-quality photo.
+// proxy and the model gets a sharp enough image. The full-size copy is kept so
+// the New Observation form can save a good-quality photo.
+//
+// DPDP: every face is blurred on this device first (lib/privacy/face-blur.ts),
+// so the chat bubble, the model and the form attachment all see the blurred
+// copy. If the blur can't run, the photo is refused and nothing is sent.
+
+import { protectPhoto } from "@/lib/privacy/face-blur";
 
 export const COPILOT_MAX_PHOTOS = 3;
 const MAX_EDGE = 1600;
@@ -12,7 +18,7 @@ const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
 export type CopilotPhoto = {
   id: string;
-  /** The original file, attached to the observation form on submit. */
+  /** The full-size, face-blurred file, attached to the observation form on submit. */
   file: File;
   /** Sent to the model: image/jpeg, base64 without the data: prefix. */
   mediaType: "image/jpeg";
@@ -57,9 +63,10 @@ function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number
 }
 
 /** Turn a picked or captured file into a copilot photo. Throws a user-readable error. */
-export async function prepareCopilotPhoto(file: File): Promise<CopilotPhoto> {
-  if (!file.type.startsWith("image/")) throw new Error(`${file.name || "That file"} is not a photo.`);
-  if (file.size > MAX_INPUT_BYTES) throw new Error(`${file.name || "That photo"} is larger than 25 MB.`);
+export async function prepareCopilotPhoto(picked: File): Promise<CopilotPhoto> {
+  if (!picked.type.startsWith("image/")) throw new Error(`${picked.name || "That file"} is not a photo.`);
+  if (picked.size > MAX_INPUT_BYTES) throw new Error(`${picked.name || "That photo"} is larger than 25 MB.`);
+  const file = await protectPhoto(picked); // throws a readable FaceBlurError: then nothing is sent
   let src: ImageBitmap | HTMLImageElement;
   try {
     src = await loadBitmap(file);

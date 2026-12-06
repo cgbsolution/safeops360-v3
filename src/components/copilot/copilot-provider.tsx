@@ -19,6 +19,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import type { PtwDraft, PtwDraftCheck } from "@/lib/ptw/wizard-config";
 import type { CopilotPhoto } from "@/lib/copilot-photos";
+import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 
 export type ToolChip = { id: string; name: string; label: string; status: "pending" | "running" | "done" | "error"; error?: string | null };
 export type CopilotAction =
@@ -432,7 +433,8 @@ export function CopilotProvider({ children, enabled }: { children: React.ReactNo
         res = accepted
           ? await fetch(`/api/copilot/chat/${turnId}/events?after=${after}`, { cache: "no-store", signal })
           : await fetch("/api/copilot/chat", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: startBody ?? "", signal
+            // FACE_BLUR_HEADERS: any photo in this message went through prepareCopilotPhoto (faces blurred).
+            method: "POST", headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS }, body: startBody ?? "", signal
           });
       } catch {
         if (signal.aborted) return;

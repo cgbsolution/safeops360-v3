@@ -6,6 +6,8 @@
 //   2. PUT binary directly to Supabase
 //   3. POST { phase: "complete" } → server records EXIF/caption metadata
 
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
+
 export type UploadCategory =
   | "INITIAL_PHOTO"
   | "ACTION_EVIDENCE"
@@ -38,16 +40,19 @@ async function extractExif(file: File): Promise<any | null> {
 
 export async function uploadObservationAttachment(
   observationId: string,
-  file: File,
+  original: File,
   category: UploadCategory,
   caption?: string
 ): Promise<UploadResult> {
   try {
-    const exif = await extractExif(file);
+    // EXIF (GPS, time) is read from the original: the blurred copy is re-encoded without it.
+    const exif = await extractExif(original);
+    // DPDP: every face is blurred on this device before the photo is uploaded. Throws → nothing is sent.
+    const file = await protectPhoto(original);
 
     const initRes = await fetch(`/api/observations/${observationId}/attachments`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
       body: JSON.stringify({
         phase: "init",
         category,
@@ -60,7 +65,7 @@ export async function uploadObservationAttachment(
     if (!initRes.ok) {
       // FastAPI returns errors as {detail}; legacy Node returned {error}.
       const message = initJson.error ?? initJson.detail ?? "Init failed";
-      return { ok: false, error: message, fileName: file.name };
+      return { ok: false, error: message, fileName: original.name };
     }
 
     const putRes = await fetch(initJson.uploadUrl, {
@@ -69,7 +74,7 @@ export async function uploadObservationAttachment(
       body: file
     });
     if (!putRes.ok) {
-      return { ok: false, error: `Upload failed (${putRes.status})`, fileName: file.name };
+      return { ok: false, error: `Upload failed (${putRes.status})`, fileName: original.name };
     }
 
     const completeRes = await fetch(`/api/observations/${observationId}/attachments`, {
@@ -84,11 +89,11 @@ export async function uploadObservationAttachment(
     });
     if (!completeRes.ok) {
       const j = await completeRes.json().catch(() => ({}));
-      return { ok: false, error: j.error ?? j.detail ?? "Finalise failed", fileName: file.name };
+      return { ok: false, error: j.error ?? j.detail ?? "Finalise failed", fileName: original.name };
     }
 
-    return { ok: true, attachmentId: initJson.attachmentId, fileName: file.name };
+    return { ok: true, attachmentId: initJson.attachmentId, fileName: original.name };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? "Network error", fileName: file.name };
+    return { ok: false, error: e?.message ?? "Network error", fileName: original.name };
   }
 }

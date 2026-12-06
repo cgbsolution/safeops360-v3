@@ -130,20 +130,23 @@ export function ActiveOperationsPanel({
 
 function ValidityCountdown({ validTo, status }: { validTo: string | Date; status: string }) {
   const target = new Date(validTo).getTime();
-  const [now, setNow] = useState<number>(Date.now());
+  // No clock until mounted: the server render and the first browser render must
+  // match (a ticking value read on both sides never does).
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  const remaining = target - now;
-  const expired = remaining <= 0;
+  const remaining = now === null ? 1 : target - now;
+  const expired = now !== null && remaining <= 0;
   const hours = Math.floor(Math.abs(remaining) / 3_600_000);
   const minutes = Math.floor((Math.abs(remaining) % 3_600_000) / 60_000);
   const seconds = Math.floor((Math.abs(remaining) % 60_000) / 1_000);
 
-  const isWarn = !expired && remaining < 30 * 60_000;
+  const isWarn = now !== null && !expired && remaining < 30 * 60_000;
 
   return (
     <Card
@@ -178,9 +181,13 @@ function ValidityCountdown({ validTo, status }: { validTo: string | Date; status
                   : "text-emerald-800",
               ].join(" ")}
             >
-              {expired ? "-" : ""}
-              {String(hours).padStart(2, "0")}:{String(minutes).padStart(2, "0")}:
-              {String(seconds).padStart(2, "0")}
+              {now === null ? "--:--:--" : (
+                <>
+                  {expired ? "-" : ""}
+                  {String(hours).padStart(2, "0")}:{String(minutes).padStart(2, "0")}:
+                  {String(seconds).padStart(2, "0")}
+                </>
+              )}
             </div>
           </div>
         </div>

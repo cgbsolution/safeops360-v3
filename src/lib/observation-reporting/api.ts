@@ -5,6 +5,7 @@
 // ordinary /api/observations/{id}/attachments two-phase upload.
 
 import { readApiError } from "@/lib/client-errors";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export type ObsType = "UNSAFE_ACT" | "UNSAFE_CONDITION" | "SAFE_ACT" | "SAFE_CONDITION";
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
@@ -179,13 +180,16 @@ export async function uploadSnapPhoto(
   gps: { lat: number; lng: number; accuracy?: number } | null
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    const fileName = `snap-${Date.now()}.jpg`;
-    const mimeType = blob.type || "image/jpeg";
+    // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+    const photo = await protectPhoto(blob instanceof File ? blob : new File([blob], `snap-${Date.now()}.jpg`, { type: blob.type || "image/jpeg" }));
+    const fileName = photo.name;
+    const mimeType = photo.type || "image/jpeg";
     const init = await apiJson<{ attachmentId: string; uploadUrl: string }>(`/api/observations/${observationId}/attachments`, {
       method: "POST",
-      json: { phase: "init", category: "INITIAL_PHOTO", fileName, fileSize: blob.size, mimeType },
+      headers: FACE_BLUR_HEADERS,
+      json: { phase: "init", category: "INITIAL_PHOTO", fileName, fileSize: photo.size, mimeType },
     });
-    const put = await fetch(init.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: blob });
+    const put = await fetch(init.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: photo });
     if (!put.ok) return { ok: false, error: `Photo upload failed (${put.status})` };
     await apiJson(`/api/observations/${observationId}/attachments`, {
       method: "POST",

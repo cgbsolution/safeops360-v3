@@ -6,6 +6,7 @@ import {
   type AnalyticsStripData,
 } from "@/components/dashboard/analytics-strip";
 import { monthBounds, netDelta, percentDelta } from "@/lib/dashboard/strip";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 // Permit to Work analytics strip — Prisma-direct module.
 //
@@ -28,7 +29,7 @@ export async function PtwAnalyticsStrip() {
       const end = new Date(now.getTime() - i * 7 * 86_400_000);
       const start = new Date(end.getTime() - 7 * 86_400_000);
       weekBuckets.push({
-        label: start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
+        label: start.toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: APP_TIME_ZONE }),
         start,
         end,
       });

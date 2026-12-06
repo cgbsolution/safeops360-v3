@@ -33,7 +33,8 @@ export function ApprovalPanel({
   needsResponsiblePerson,
   plantId,
   eligibleRoles,
-  ptwEvidence
+  ptwEvidence,
+  commentRequired
 }: {
   task: Task;
   recordData?: Record<string, any>;
@@ -50,6 +51,9 @@ export function ApprovalPanel({
   /** PTW closed-loop: when set, approvals must carry field evidence
       (GPS + signature + photo per policy) — validated server-side too. */
   ptwEvidence?: { permitId: string; requirePhoto: boolean };
+  /** The step will not approve without a comment (e.g. a PTW closing remark):
+      the prompt shown in the box. */
+  commentRequired?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "approve" | "reject" | "reassign">("idle");
@@ -71,6 +75,10 @@ export function ApprovalPanel({
   async function submit(action: "approve" | "reject") {
     if (action === "reject" && !reason.trim()) {
       setError("Rejection reason is required");
+      return;
+    }
+    if (action === "approve" && commentRequired && !comments.trim()) {
+      setError(`${commentRequired} is required.`);
       return;
     }
     if (action === "approve" && needsResponsiblePerson && !responsiblePersonId) {
@@ -108,7 +116,8 @@ export function ApprovalPanel({
     } else {
       // FastAPI returns errors as {detail}; legacy Node returned {error}.
       const e = await res.json().catch(() => ({}));
-      setError(e.error ?? e.detail ?? `Action failed (${res.status})`);
+      // detail may be a string, a 422 list or an object: never render it raw.
+      setError(errorText(e, `Action failed (${res.status})`));
       // A failed approve used to leave the panel button-less (mode stuck on
       // "approve") — return to idle so the user can fix the issue and retry.
       if (action === "approve") setMode("idle");
@@ -153,10 +162,14 @@ export function ApprovalPanel({
           </div>
         )}
         <div className="space-y-2">
-          <Label>Comments {mode === "reject" && <span className="text-rose-600">*</span>}</Label>
+          <Label>
+            {mode !== "reject" && commentRequired ? commentRequired : "Comments"}{" "}
+            {(mode === "reject" || commentRequired) && <span className="text-rose-600">*</span>}
+          </Label>
           <Textarea
             rows={3}
-            placeholder={mode === "reject" ? "Mandatory rejection reason..." : "Optional comments..."}
+            placeholder={mode === "reject" ? "Mandatory rejection reason..."
+              : commentRequired ? `${commentRequired} (required)` : "Optional comments..."}
             value={mode === "reject" ? reason : comments}
             onChange={(e) => mode === "reject" ? setReason(e.target.value) : setComments(e.target.value)}
           />
@@ -177,9 +190,10 @@ export function ApprovalPanel({
             <>
               <Button
                 onClick={() => { setMode("approve"); submit("approve"); }}
-                disabled={busy || (!!ptwEvidence && !evidenceReady)}
+                disabled={busy || (!!ptwEvidence && !evidenceReady) || (!!commentRequired && !comments.trim())}
                 variant="success"
-                title={ptwEvidence && !evidenceReady ? "Capture GPS, signature and photo first" : undefined}
+                title={ptwEvidence && !evidenceReady ? "Capture GPS, signature and photo first"
+                  : commentRequired && !comments.trim() ? `Write the ${commentRequired.toLowerCase()} first` : undefined}
               >
                 <CheckCircle2 size={16} /> Approve
               </Button>
@@ -292,7 +306,7 @@ export function ReassignDialog({
         return;
       }
       const j = await res.json().catch(() => ({}));
-      setError(j.error ?? j.detail ?? "Reassign failed");
+      setError(errorText(j, "Reassign failed"));
     } catch (e: any) {
       setError(e?.message ?? "Network error");
     } finally {

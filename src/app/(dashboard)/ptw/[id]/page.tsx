@@ -3,6 +3,7 @@ import { assertRecordAccess } from "@/lib/backend/record-access";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { can, getUserRoleCodes } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -170,25 +171,39 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
   const isClosureApproval =
     !!myTask && myTask.taskType === "APPROVAL" && (myStep?.stepType === "CLOSURE" || myTask.stepName === "Closure");
 
-  const canSuspendResume = role === "HSE_MANAGER" || role === "ADMIN";
+  // The API decides every action below from the roles the user is ASSIGNED (UserRole) and from
+  // PTW.UPDATE scoped to this permit. The session's single legacy role can disagree with both (an
+  // account shown as HSE Manager may hold only Safety Officer, PTW.UPDATE on its own records), and
+  // then the page offered buttons that failed with 403. Ask the same questions here.
+  const roleCodes = userId ? await getUserRoleCodes(userId) : [];
+  const holds = (...codes: string[]) => roleCodes.some((r) => codes.includes(r));
+  const updateHere = userId
+    ? (await can(userId, "PTW.UPDATE", {
+        module: "PTW", recordId: p.id, plantId: p.plantId, departmentId: (p as any).departmentId ?? null,
+        record: { originatorId: p.originatorId, issuerId: p.issuerId, receiverId: p.receiverId },
+      })).allowed
+    : false;
+  const PRIV = ["HSE_MANAGER", "ADMIN", "SYSTEM_ADMIN"];
+  const HANDBACK = ["PERMIT_ISSUER", "SAFETY_OFFICER", "PLANT_HEAD", ...PRIV];
+
+  // Suspend / resume stays an HSE / Admin action in the UI (the API needs PTW.UPDATE on the permit).
+  const canSuspendResume = updateHere && (holds(...PRIV) || role === "HSE_MANAGER" || role === "ADMIN");
   // Mirrors the role set enforced by `decide_extension` on the API. This used
   // to reuse `canSuspendResume` (HSE Manager / Admin only), which is narrower
   // than what the backend accepts — so a Plant Head saw no Approve/Reject on a
   // pending extension the API would have let them decide.
   // JSL permits: the issuer named on the permit also decides (API: is_named_format_issuer).
-  const canDecideExtension =
-    role === "PERMIT_ISSUER" || role === "SAFETY_OFFICER" || role === "PLANT_HEAD" ||
-    role === "HSE_MANAGER" || role === "ADMIN" || role === "SYSTEM_ADMIN" ||
-    (!!jsl && userId === p.issuerId);
+  const canDecideExtension = updateHere && (holds(...HANDBACK) || (!!jsl && userId === p.issuerId));
   // Mirrors _PRIV_ROLES on the API — the only roles allowed to declare Work
   // Completed for the receiver. Issuer/Safety Officer are deliberately absent.
-  const isPrivRole =
-    role === "HSE_MANAGER" || role === "ADMIN" || role === "SYSTEM_ADMIN";
-  const canVerifyRoles =
-    role === "PERMIT_ISSUER" || role === "SAFETY_OFFICER" || role === "PLANT_HEAD" ||
-    role === "HSE_MANAGER" || role === "ADMIN" || role === "SYSTEM_ADMIN";
-  const canCancel =
-    canVerifyRoles || userId === p.originatorId || userId === p.issuerId;
+  const isPrivRole = updateHere && holds(...PRIV);
+  // Handback, isolation verification (with the receiver), archive: _HANDBACK_ROLES on the API.
+  const canVerifyRoles = updateHere && holds(...HANDBACK);
+  // Mirrors POST /cancel: before activation HSE/Admin, the originator or the issuer;
+  // with work in progress (ACTIVE / SUSPENDED) only HSE/Admin. Anyone else got the
+  // button and then a 403.
+  const cancelPriv = updateHere && holds(...PRIV);
+  const canCancel = updateHere && (holds(...PRIV) || userId === p.originatorId || userId === p.issuerId);
 
   // A permit closed through the unexecuted-withdrawal path is terminal but is
   // NOT a completed job. Both the header badge and the stepper have to say so
@@ -234,10 +249,13 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
                             : "bg-blue-100 text-blue-800 border-blue-200"
                 }
               >
-                {/* Closed-loop states live on the permit, not the workflow instance */}
-                {["SUSPENDED", "EXPIRED", "ISSUED", "APPROVED", "WORK_COMPLETED", "HANDBACK_INSPECTION", "CANCELLED"].includes(p.status)
+                {/* Closed-loop states live on the permit, not the workflow instance;
+                    while approvals run, say whose step it is ("In Progress" said nothing). */}
+                {["ACTIVE", "SUSPENDED", "EXPIRED", "ISSUED", "APPROVED", "WORK_COMPLETED", "HANDBACK_INSPECTION", "CANCELLED", "CLOSED"].includes(p.status)
                   ? humanize(p.status)
-                  : humanize(instance.status)}
+                  : instance.status === "IN_PROGRESS" && instance.currentStepName
+                    ? `Awaiting ${instance.currentStepName}`
+                    : humanize(instance.status)}
               </Badge>
             ) : (
               <Badge className={statusColor(p.status)}>{humanize(p.status)}</Badge>
@@ -357,6 +375,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             status={p.status}
             isArchived={Boolean((p as any).isArchived)}
             canCancel={canCancel}
+            canCancelActive={cancelPriv}
             canArchive={canVerifyRoles}
           />
 
@@ -445,7 +464,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
                 isolationVerifiedAt: i.isolationVerifiedAt,
                 restoredAt: i.restoredAt
               }))}
-              canVerify={canVerifyRoles || userId === p.receiverId}
+              canVerify={canVerifyRoles || (updateHere && userId === p.receiverId)}
             />
           )}
 
@@ -582,6 +601,14 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               rejectionReason={lastRejection?.comments ?? null}
               rejectedBy={lastRejection?.performedBy?.name ?? null}
               rejectedAt={lastRejection?.performedAt ?? null}
+              // A permit's form cannot be changed once it is sent: say so, and
+              // offer a fresh permit for corrections instead of promising an edit.
+              description="A permit cannot be changed once it is sent. If nothing on the form needs to change, re-submit it with a note. To correct the form, raise a fresh permit."
+              extraAction={
+                <Button asChild variant="outline">
+                  <Link href="/ptw/new">Raise a fresh permit</Link>
+                </Button>
+              }
             />
           )}
 
@@ -613,19 +640,28 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
                   ))}
                 </ul>
                 <div className="flex flex-wrap gap-2 pt-1">
+                  {/* Offer the fix for the blockers actually listed: a Site Safety Check
+                      only when one is required or already exists. */}
+                  {activationGate.blockers.some((b) => b.code === "ISOLATIONS_PENDING") && (
+                    <Button asChild variant="outline">
+                      <a href="#isolation-verification">
+                        <CheckCircle2 size={14} /> Verify the isolations
+                      </a>
+                    </Button>
+                  )}
                   {activationGate.flra ? (
                     <Button asChild>
                       <Link href={`/flra/${activationGate.flra.id}`}>
                         <Hammer size={14} /> Open Site Safety Check {activationGate.flra.number}
                       </Link>
                     </Button>
-                  ) : (
+                  ) : activationGate.blockers.some((b) => b.code === "FLRA_MISSING") ? (
                     <Button asChild>
                       <Link href={`/flra/new?permitId=${p.id}`}>
                         <Hammer size={14} /> Start Site Safety Check now
                       </Link>
                     </Button>
-                  )}
+                  ) : null}
                   {activationGate.crewPpeIssues.length > 0 && (
                     <Button asChild variant="outline">
                       <Link href="/ppe?tab=people">
@@ -662,6 +698,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
                 flraRequired: Boolean((p as any).flraRequired)
               }}
               ptwEvidence={{ permitId: p.id, requirePhoto: !isClosureApproval }}
+              commentRequired={isClosureApproval ? "Closing remark" : undefined}
             />
           )}
           {myTask && myTask.taskType === "EXECUTION" && isAcceptStep && (

@@ -31,6 +31,7 @@ import {
   CRITICALITY_CHIP, CRITICALITY_FALLBACK, VALUE_META, PlantUser, apiErrorMessage,
 } from "../../lib";
 import { uploadAuditPhoto, deleteAuditPhoto } from "../../upload-photo";
+import { protectPhoto } from "@/lib/privacy/face-blur";
 // WP-44: annotation + QR jump. Both reuse existing platform pieces rather
 // than introducing a second markup surface or a second QR scheme.
 import { PhotoAnnotator } from "@/components/assurance/photo-annotator";
@@ -203,7 +204,16 @@ export function ConductScreen({ audit, users = [] }: { audit: AuditDetail; users
 
   // Offer markup first. Images only — a PDF has nothing to draw on, so it
   // goes straight up rather than opening a canvas over a blank frame.
-  function addPhoto(item: Resp, file: File) {
+  async function addPhoto(item: Resp, picked: File) {
+    // DPDP: faces are blurred before the photo is shown for marking, so the marked copy and the
+    // untouched original stored beside it are both blurred. Throws → nothing is kept or sent.
+    let file: File;
+    try {
+      file = await protectPhoto(picked);
+    } catch (e: any) {
+      toast({ variant: "error", title: "Photo not added", description: e?.message ?? "The photo could not be processed." });
+      return;
+    }
     if (file.type.startsWith("image/")) {
       setPendingPhoto({ item, file, url: URL.createObjectURL(file) });
       return;
@@ -512,7 +522,7 @@ function DiscButton({ label, color, active, answered, total, failed, onClick }: 
 function CheckpointCard({ item, saving, ownerName, onVerdict, onObservation, onAddPhoto, onRemovePhoto }: {
   item: Resp; saving: boolean; ownerName: string | null;
   onVerdict: (v: AuditValue) => void; onObservation: (t: string) => void;
-  onAddPhoto: (f: File) => void; onRemovePhoto: (i: number) => void;
+  onAddPhoto: (f: File) => void | Promise<void>; onRemovePhoto: (i: number) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);

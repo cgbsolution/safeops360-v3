@@ -4,6 +4,8 @@
 // /api/ptw/formats/jsl/check for the issue list, so the page can never call a
 // draft "complete" that the API will refuse.
 
+import { APP_TIME_ZONE } from "../utils";
+
 export type WorkTypeDef = { code: string; label: string; block: string | null; permitType: string; hazard: string };
 export type SafetyCheckDef = {
   code: string; no: number; text: string;
@@ -77,7 +79,9 @@ export type JslRecord = {
   otherPrecautions: string | null;
 };
 
-export type Issue = { section: string; message: string; severity: "error" | "warning" };
+// blocking: stays an error even on a paper permit signed past the issuer (whose
+// other form issues are only shown as warnings).
+export type Issue = { section: string; message: string; severity: "error" | "warning"; blocking?: boolean };
 export type GasVerdict = { ok: boolean; problems: string[] };
 export type CheckResult = { issues: Issue[]; applicableBlocks: string[]; gasTestApplies: boolean; gasRows: GasVerdict[] };
 
@@ -216,9 +220,27 @@ export function gasApplies(def: Pick<JslDefinition, "gasTestRequired" | "gasTest
 }
 
 /** "2026-12-03T09:00" (local, as the datetime-local input gives it) for a Date. */
+/** "YYYY-MM-DDTHH:MM" on the plant's clock: what the datetime-local inputs hold and the
+ *  server reads (a time with no zone is plant time). The same on the server render
+ *  (UTC on Vercel) as in any browser, so the form hydrates cleanly. */
 export function toLocalInput(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/** A stored time on the plant's clock. A time with no zone ("2026-12-06T04:14", as written
+ *  on the paper or typed in the form) is already plant time and is shown as written; parsing
+ *  it with `new Date()` would read it in the runtime's zone (UTC on the server). */
+export function plantTimeText(s: string | null | undefined): string {
+  if (!s) return "—";
+  const opts: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" };
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(s.trim());
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])).toLocaleString("en-IN", { ...opts, timeZone: "UTC" });
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? s : d.toLocaleString("en-IN", { ...opts, timeZone: APP_TIME_ZONE });
 }
 
 /** Hours between two datetime-local strings; null when either is missing or unreadable. */

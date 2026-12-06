@@ -4,7 +4,7 @@
 // the cases below are the backend's tests/test_ptw_jsl_cwp.py::test_paper_stage.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applicableBlocks, gasApplies, hoursBetween, issuesBySection, num, paperStage, toLocalInput } from "./jsl-cwp";
+import { applicableBlocks, gasApplies, hoursBetween, issuesBySection, num, paperStage, plantTimeText, toLocalInput } from "./jsl-cwp";
 
 const sig = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, { signed: true }]));
 
@@ -52,7 +52,8 @@ test("hoursBetween and toLocalInput", () => {
   assert.equal(hoursBetween("2026-12-03T09:00", "2026-12-03T17:00"), 8);
   assert.equal(hoursBetween("", "2026-12-03T17:00"), null);
   assert.equal(hoursBetween("x", "y"), null);
-  assert.equal(toLocalInput(new Date(2026, 11, 3, 9, 5)), "2026-12-03T09:05");
+  assert.equal(toLocalInput(new Date(Date.UTC(2026, 11, 3, 3, 35))), "2026-12-03T09:05"); // plant clock (IST)
+  assert.equal(toLocalInput(new Date(Date.UTC(2026, 11, 3, 19, 0))), "2026-12-04T00:30"); // next day in IST
 });
 
 test("num reads typed readings", () => {
@@ -71,4 +72,12 @@ test("issuesBySection groups in order", () => {
   ]);
   assert.deepEqual(Object.keys(g), ["loto", "gasTest"]);
   assert.equal(g.loto.length, 2);
+});
+
+test("plantTimeText: a zone-less time is plant time, an instant is shown on the plant clock", () => {
+  assert.equal(plantTimeText("2026-12-06T04:14"), plantTimeText("2026-12-05T22:44:00Z"));
+  assert.equal(plantTimeText("2026-12-06T04:14:00"), plantTimeText("2026-12-05T22:44:00+00:00"));
+  assert.match(plantTimeText("2026-12-06T04:14"), /06 Dec 2026, 0?4:14\s?am/i);
+  assert.equal(plantTimeText(null), "—");
+  assert.equal(plantTimeText("not a date"), "not a date");
 });

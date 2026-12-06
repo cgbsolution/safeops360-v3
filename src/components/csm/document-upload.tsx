@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { dateToIso, DOC_ACCEPT, DOC_MAX_BYTES, label, putToStorage, type SignedUpload } from "@/lib/csm/api";
 import { ErrorBox, Field } from "./shared";
+import { protectPhoto } from "@/lib/privacy/face-blur";
 
 export type DocumentMeta = {
   docType: string; title: string | null; documentNo: string | null; issuedOn: string | null; expiresOn: string | null;
@@ -70,12 +71,15 @@ export function DocumentUploadDialog({
     setBusy(true);
     setError(null);
     try {
-      const sig = await getUploadUrl(file);
-      await putToStorage(sig, file);
+      // DPDP: every face (an ID card, a licence photo) is blurred on this device before upload.
+      // Throws → nothing is sent. Callers' getUploadUrl sends FACE_BLUR_HEADERS.
+      const safe = await protectPhoto(file);
+      const sig = await getUploadUrl(safe);
+      await putToStorage(sig, safe);
       await record({
         docType, title: title.trim() || null, documentNo: documentNo.trim() || null, issuedOn: dateToIso(issuedOn),
-        expiresOn: dateToIso(expiresOn), questionCode, fileName: file.name, storagePath: sig.storagePath,
-        mimeType: file.type, fileSize: file.size,
+        expiresOn: dateToIso(expiresOn), questionCode, fileName: safe.name, storagePath: sig.storagePath,
+        mimeType: safe.type, fileSize: safe.size,
       });
       onOpenChange(false);
       onDone?.();

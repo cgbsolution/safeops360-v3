@@ -44,6 +44,9 @@ export async function proxyCopilotStream(
   if (xff) headers["x-forwarded-for"] = xff;
   const activePlant = req.cookies.get("safeops_active_plant")?.value;
   if (activePlant) headers["x-active-plant"] = activePlant;
+  // DPDP: photos in this message were face-blurred in the browser (lib/privacy/face-blur.ts).
+  const faceBlur = req.headers.get("x-face-blur");
+  if (faceBlur) headers["x-face-blur"] = faceBlur;
 
   let upstream: Response;
   try {

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 // ── Risk supporting-documents uploader + list ────────────────────────────────
 // Two-phase Supabase signed-URL uploader (clone of incidents/multi-file-upload):
@@ -152,16 +153,18 @@ export function RiskAttachments({ riskId, canEdit = true }: { riskId: string; ca
   async function uploadOne(local: LocalFile, cat: string, cap: string) {
     setUploads((prev) => prev.map((f) => (f.tempId === local.tempId ? { ...f, status: "uploading" } : f)));
     try {
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      const file = await protectPhoto(local.file);
       // Phase 1 — signed URL
       const initRes = await fetch(`/api/erm/risks/${riskId}/attachments`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({
           phase: "init",
           category: cat,
-          fileName: local.file.name,
-          fileSize: local.file.size,
-          mimeType: local.file.type,
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type,
         }),
       });
       if (initRes.status === 503) throw new Error("File storage is not configured in this environment.");
@@ -171,8 +174,8 @@ export function RiskAttachments({ riskId, canEdit = true }: { riskId: string; ca
       // Phase 2 — direct PUT to Supabase (mirror multi-file-upload exactly)
       const putRes = await fetch(initJson.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": local.file.type },
-        body: local.file,
+        headers: { "Content-Type": file.type },
+        body: file,
       });
       if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
 

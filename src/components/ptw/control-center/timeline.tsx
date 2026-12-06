@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fmtClock, pctInWindow, typeInfo, type ControlCenterPayload, type OpsBar } from "@/lib/ptw/ops";
 import { CcPanel } from "./panel";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 const ROW_H = 46;
 const BAR_H = 10;
@@ -26,7 +27,7 @@ function ticks(start: Date, end: Date): { label: string }[] {
   return Array.from({ length: 5 }, (_, i) => {
     const at = new Date(start.getTime() + (span * i) / 4);
     const label = days
-      ? at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+      ? at.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: APP_TIME_ZONE })
       : i === 4 && span === 24 * 3600_000 ? "24:00" : fmtClock(at);
     return { label };
   });

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { readApiError } from "@/lib/client-errors";
-import { humanize } from "@/lib/utils";
+import { humanize, APP_TIME_ZONE } from "@/lib/utils";
 import { typeInfo } from "@/lib/ptw/ops";
 
 type PermitLite = {
@@ -25,7 +25,7 @@ type PermitLite = {
   suspendedReason?: string | null;
 };
 
-const fmt = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmt = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 
 export function PermitDrawer({ permitId, onClose, readOnly }: { permitId: string | null; onClose: () => void; readOnly?: boolean }) {
   const [p, setP] = useState<PermitLite | null>(null);

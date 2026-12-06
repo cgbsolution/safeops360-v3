@@ -68,6 +68,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 const APP_VERSION = "capture-1.1.0";
 const LAST_TYPE_KEY = "safeops_capture_last_type";
@@ -490,13 +491,21 @@ export function CaptureWizard() {
       setMediaError(t("fileTooBig", lang ?? "hi"));
       return;
     }
-    const blob = await compressPhoto(file);
+    let blob: File;
+    try {
+      // DPDP: faces are blurred on this device before the photo is previewed, queued, read by the AI or uploaded.
+      const small = await compressPhoto(file);
+      blob = await protectPhoto(new File([small], file.name || "photo.jpg", { type: small.type || file.type || "image/jpeg" }));
+    } catch (e: any) {
+      setMediaError(e?.message ?? "The photo could not be processed. Try again.");
+      return;
+    }
     const item: WizardMedia = {
       clientMediaId: newClientId(),
       kind: "PHOTO",
       blob,
-      fileName: file.name || "photo.jpg",
-      mimeType: blob.type || file.type || "image/jpeg",
+      fileName: blob.name,
+      mimeType: blob.type || "image/jpeg",
       previewUrl: URL.createObjectURL(blob),
     };
     setMedia((m) => [...m, item]);
@@ -516,7 +525,7 @@ export function CaptureWizard() {
       const imageB64 = await blobToBase64(blob);
       const res = await fetch("/api/capture/ai/vision-suggest", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({ imageB64, mimeType: blob.type || "image/jpeg", lang: currentLang }),
       });
       if (!res.ok) return;

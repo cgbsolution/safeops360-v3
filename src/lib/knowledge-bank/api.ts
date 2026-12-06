@@ -3,6 +3,7 @@
 // Types mirror the serialisers in app/routers/knowledge_bank.py.
 
 import { readApiError } from "@/lib/client-errors";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export async function kbFetch<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};
@@ -184,9 +185,11 @@ export function categoryOptions(cats: KbCategory[]): { id: string; label: string
 
 /** Upload one file as a new version: signed URL → browser PUT → register. */
 export async function uploadVersion(docId: string, file: File, changeNote?: string): Promise<KbDocumentDetail> {
+  // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+  file = await protectPhoto(file);
   const init = await kbFetch<{ uploadUrl: string; storagePath: string; mimeType: string }>(
     `/api/kb/documents/${docId}/upload-url`,
-    { method: "POST", json: { fileName: file.name, mimeType: file.type || "", sizeBytes: file.size } }
+    { method: "POST", headers: FACE_BLUR_HEADERS, json: { fileName: file.name, mimeType: file.type || "", sizeBytes: file.size } }
   );
   const put = await fetch(init.uploadUrl, {
     method: "PUT",

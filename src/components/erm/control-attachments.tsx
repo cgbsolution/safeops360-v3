@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 // ── Category vocabulary ────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -138,13 +139,15 @@ export function ControlAttachments({ controlId, canEdit }: { controlId: string; 
       return;
     }
 
-    const mimeType = file.type || ALLOWED[ext] || "application/octet-stream";
     setUploading(true);
     try {
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      file = await protectPhoto(file);
+      const mimeType = file.type || ALLOWED[extOf(file.name)] || "application/octet-stream";
       // Phase 1 — init: signed upload URL
       const initRes = await fetch(`/api/erm/controls/${controlId}/attachments`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({
           phase: "init",
           category,

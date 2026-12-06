@@ -50,6 +50,7 @@ import {
   type SnapContext,
 } from "@/lib/observation-reporting/api";
 import { SnapAnalysisCard, SnapNoteBox, SnapRefineBox } from "./snap-copilot";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 type Stage = "capture" | "analyzing" | "review" | "submitting" | "done";
 type AreaBasis = "QR" | "NEAREST" | "LAST_USED" | "MANUAL" | null;
@@ -239,7 +240,15 @@ export function SnapReport() {
   async function onPhoto(file: File | null) {
     if (!file) return;
     setSubmitError(null);
-    const blob = await compressPhoto(file);
+    let blob: File;
+    try {
+      // DPDP: faces are blurred on this device before the photo is shown, read by the AI or uploaded.
+      const small = await compressPhoto(file);
+      blob = await protectPhoto(new File([small], file.name || "snap.jpg", { type: small.type || "image/jpeg" }));
+    } catch (e: any) {
+      setSubmitError(e?.message ?? "The photo could not be processed. Try again.");
+      return;
+    }
     setPhoto(blob);
     setPreviewUrl((old) => {
       if (old) URL.revokeObjectURL(old);
@@ -254,6 +263,7 @@ export function SnapReport() {
       try {
         res = await apiJson<SnapAnalyzeResponse>("/api/observations/snap-analyze", {
           method: "POST",
+          headers: FACE_BLUR_HEADERS,
           json: { ...(await photoPayload(blob)), note: note.trim() || undefined },
         });
       } catch {
@@ -335,6 +345,7 @@ export function SnapReport() {
     setRefineError(null);
     try {
       const res = await apiJson<SnapAnalyzeResponse>("/api/observations/snap-refine", {
+        headers: FACE_BLUR_HEADERS,
         method: "POST",
         json: { ...(await photoPayload(photo)), instruction: instruction.trim(), current: currentDraft(), history },
       });
@@ -549,6 +560,7 @@ export function SnapReport() {
             <span className="text-2xl font-bold">Take photo</span>
             <span className="px-6 text-center text-sm text-white/70">Point at the unsafe act or condition. One photo is enough.</span>
           </Button>
+          {submitError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{submitError}</div>}
           <SnapNoteBox value={note} onChange={setNote} />
           {locationBlock}
         </div>

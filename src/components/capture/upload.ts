@@ -4,6 +4,7 @@
 // signed-URL upload against /api/capture/submissions/:id/attachments.
 
 import type { WizardMedia } from "@/lib/capture/types";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 const MAX_PHOTO_EDGE = 1600;
 const PHOTO_QUALITY = 0.8;
@@ -79,20 +80,30 @@ export function mediaDuration(blob: Blob): Promise<number | null> {
   });
 }
 
+/** The bytes to upload for a media item. DPDP: a photo is face-blurred on this device first — a no-op for
+ *  one blurred at capture in this session, and a real pass for one restored from the offline queue. */
+export async function mediaBytes(media: WizardMedia): Promise<{ blob: Blob; fileName: string; mimeType: string }> {
+  if (media.kind !== "PHOTO") return { blob: media.blob, fileName: media.fileName, mimeType: media.mimeType };
+  const file = media.blob instanceof File ? media.blob : new File([media.blob], media.fileName, { type: media.mimeType });
+  const safe = await protectPhoto(file);
+  return { blob: safe, fileName: safe.name, mimeType: safe.type || "image/jpeg" };
+}
+
 /** Two-phase upload of one wizard media item to a created submission.
  *  Returns true on success; failures are non-fatal (the submission already
  *  exists server-side — media can be retried from My Reports later). */
 export async function uploadMedia(submissionId: string, media: WizardMedia): Promise<boolean> {
   try {
+    const { blob, fileName, mimeType } = await mediaBytes(media);
     const initRes = await fetch(`/api/capture/submissions/${submissionId}/attachments`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
       body: JSON.stringify({
         phase: "init",
         kind: media.kind,
-        fileName: media.fileName,
-        fileSize: media.blob.size,
-        mimeType: media.mimeType,
+        fileName,
+        fileSize: blob.size,
+        mimeType,
         durationSec: media.durationSec ?? null,
         clientMediaId: media.clientMediaId,
       }),
@@ -102,8 +113,8 @@ export async function uploadMedia(submissionId: string, media: WizardMedia): Pro
 
     const put = await fetch(init.uploadUrl, {
       method: "PUT",
-      headers: { "Content-Type": media.mimeType },
-      body: media.blob,
+      headers: { "Content-Type": mimeType },
+      body: blob,
     });
     if (!put.ok) return false;
 

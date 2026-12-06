@@ -24,6 +24,7 @@ import { DocumentUploadDialog } from "./document-upload";
 import { InviteLinkBox } from "./invite-link";
 import { QuestionnaireForm } from "./questionnaire-form";
 import { ErrorBox, Field, KeyVal, LinkButton, Panel, Pill, ScoreText } from "./shared";
+import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 
 const OVERRIDE_STEPS = ["0", "0.25", "0.5", "0.75", "1"];
 
@@ -288,7 +289,7 @@ export function PrequalReview({ id, meta }: { id: string; meta: CsmMeta | null }
         docType={uploadFor?.docType}
         questionCode={uploadFor?.questionCode ?? null}
         getUploadUrl={(file) => csmFetch("/api/csm/documents/upload-url", {
-          method: "POST", json: { contractorCompanyId: d.contractorCompanyId, fileName: file.name, mimeType: file.type, fileSize: file.size },
+          method: "POST", headers: FACE_BLUR_HEADERS, json: { contractorCompanyId: d.contractorCompanyId, fileName: file.name, mimeType: file.type, fileSize: file.size },
         })}
         record={async (m) => {
           await csmFetch("/api/csm/documents", { method: "POST", json: { ...m, contractorCompanyId: d.contractorCompanyId, prequalificationId: d.id } });

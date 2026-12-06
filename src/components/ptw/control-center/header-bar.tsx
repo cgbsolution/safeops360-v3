@@ -10,7 +10,7 @@ import { Monitor, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { fmtAgo, type ControlCenterPayload, type RangeKey } from "@/lib/ptw/ops";
+import { fmtAgo, fmtClock, type ControlCenterPayload, type RangeKey } from "@/lib/ptw/ops";
 
 export type Filters = { plant: string | null; area: string | null; shift: string | null; range: RangeKey };
 
@@ -35,8 +35,9 @@ export function LiveClock({ updatedAt, failures, large }: { updatedAt: Date | nu
   return (
     <div className="flex items-center gap-3 text-right">
       <div>
-        <div className={cn("font-semibold tabular-nums text-slate-900", large ? "text-4xl" : "text-lg leading-none")}>
-          {now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}
+        {/* The minute can tick between the server render and hydration. */}
+        <div suppressHydrationWarning className={cn("font-semibold tabular-nums text-slate-900", large ? "text-4xl" : "text-lg leading-none")}>
+          {fmtClock(now)}
         </div>
         <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-slate-500">
           {failures > 0 ? (

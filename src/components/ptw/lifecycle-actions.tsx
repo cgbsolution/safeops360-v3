@@ -27,12 +27,15 @@ export function PtwLifecycleActions({
   status,
   isArchived,
   canCancel,
+  canCancelActive = canCancel,
   canArchive,
 }: {
   permitId: string;
   status: string;
   isArchived: boolean;
   canCancel: boolean;
+  /** May cancel a permit with work in progress (ACTIVE / SUSPENDED): HSE/Admin only on the API. */
+  canCancelActive?: boolean;
   canArchive: boolean;
 }) {
   const router = useRouter();
@@ -43,7 +46,7 @@ export function PtwLifecycleActions({
   const evidenceState = useEvidenceCapture();
 
   const cancellable =
-    canCancel && (CANCELLABLE_PRE.includes(status) || CANCELLABLE_MID.includes(status));
+    (canCancel && CANCELLABLE_PRE.includes(status)) || (canCancelActive && CANCELLABLE_MID.includes(status));
   const archivable = canArchive && status === "CLOSED" && !isArchived;
   const evidenceReady = evidenceComplete(evidenceState, {
     requirePhoto: false,

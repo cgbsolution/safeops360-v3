@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 type Attachment = {
   id: string;
@@ -208,6 +209,8 @@ function Slot({
     }
     setBusy(true);
     try {
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      file = await protectPhoto(file);
       // The platform's two-phase signed-URL flow, byte-for-byte the same
       // sequence <EvidenceAttachment/> uses: init → PUT straight to storage →
       // complete. The service-role key never reaches the browser, and the
@@ -215,7 +218,7 @@ function Slot({
       // that points at a file nothing supersedes.
       const initRes = await fetch(base, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({
           phase: "init",
           category,

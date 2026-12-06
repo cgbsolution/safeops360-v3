@@ -78,7 +78,7 @@ export function IsolationVerifyPanel({
   }
 
   return (
-    <Card className="border-amber-200">
+    <Card id="isolation-verification" className="scroll-mt-4 border-amber-200">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Lock size={16} className="text-amber-600" /> Isolation Verification

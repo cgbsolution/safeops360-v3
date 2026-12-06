@@ -5,6 +5,9 @@
 //      touches the browser)
 //   3. POST /view-url    → backend returns a signed download URL to display
 // The returned { storagePath, url } is stored inline in the response's photos[].
+// DPDP: every face is blurred on this device before step 1 (lib/privacy/face-blur.ts).
+
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export type AuditPhoto = {
   url: string;
@@ -28,8 +31,8 @@ export type UploadResult =
 const MAX_BYTES = 10 * 1024 * 1024;
 
 // POST with one retry on a transient blip (network drop or 5xx from the pooler).
-async function postRetry(url: string, body: unknown): Promise<Response | null> {
-  const go = () => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+async function postRetry(url: string, body: unknown, extra?: Record<string, string>): Promise<Response | null> {
+  const go = () => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...extra }, body: JSON.stringify(body) }).catch(() => null);
   let r = await go();
   if (!r || r.status >= 500) {
     await new Promise((res) => setTimeout(res, 500));
@@ -94,8 +97,10 @@ export async function uploadAuditPhoto(
 ): Promise<UploadResult> {
   if (file.size > MAX_BYTES) return { ok: false, error: `File is too large (max 10 MB).` };
   try {
+    // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+    file = await protectPhoto(file);
     // 1) signed upload URL
-    const initRes = await postRetry("/api/audit-compliance/upload-url", { fileName: file.name, contentType: file.type, auditId: opts.auditId, checkpointCode: opts.checkpointCode });
+    const initRes = await postRetry("/api/audit-compliance/upload-url", { fileName: file.name, contentType: file.type, auditId: opts.auditId, checkpointCode: opts.checkpointCode }, FACE_BLUR_HEADERS);
     if (!initRes) return { ok: false, error: "Network error — couldn't start the upload." };
     if (!initRes.ok) return { ok: false, error: await reason(initRes, "Couldn't start upload") };
     const init = await initRes.json();

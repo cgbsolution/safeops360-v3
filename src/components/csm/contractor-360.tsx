@@ -23,6 +23,7 @@ import { InviteLinkBox } from "./invite-link";
 import { DocumentTable } from "./prequal-review";
 import { RequestSanctionDialog, SanctionTable } from "./sanctions";
 import { EmptyRow, ErrorBox, Field, KeyVal, LinkButton, Panel, Pill, PlantSelect, ScoreText, Tile } from "./shared";
+import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 
 export function Contractor360View({ id, plants, meta, openRenew }: { id: string; plants: PlantOption[]; meta: CsmMeta | null; openRenew?: boolean }) {
   const { toast } = useToast();
@@ -226,7 +227,7 @@ export function Contractor360View({ id, plants, meta, openRenew }: { id: string;
                              plants={plants} meta={meta} defaultPlantId={plants[0]?.id ?? null} evidenceOptions={evidence} onSaved={load} />
       <DocumentUploadDialog
         open={uploadOpen} onOpenChange={setUploadOpen} docTypes={meta?.docTypes ?? ["OTHER"]}
-        getUploadUrl={(file) => csmFetch("/api/csm/documents/upload-url", { method: "POST", json: { contractorCompanyId: c.id, fileName: file.name, mimeType: file.type, fileSize: file.size } })}
+        getUploadUrl={(file) => csmFetch("/api/csm/documents/upload-url", { method: "POST", headers: FACE_BLUR_HEADERS, json: { contractorCompanyId: c.id, fileName: file.name, mimeType: file.type, fileSize: file.size } })}
         record={async (m) => { await csmFetch("/api/csm/documents", { method: "POST", json: { ...m, contractorCompanyId: c.id } }); }}
         onDone={() => { toast({ variant: "success", title: "Document uploaded" }); load(); }}
       />

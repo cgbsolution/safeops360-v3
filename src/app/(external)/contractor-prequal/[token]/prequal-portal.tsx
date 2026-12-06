@@ -17,6 +17,7 @@ import { readApiError } from "@/lib/client-errors";
 import { fmtDate, label, type Answer, type CsmDocument, type Section } from "@/lib/csm/api";
 import { DocumentUploadDialog } from "@/components/csm/document-upload";
 import { QuestionnaireForm } from "@/components/csm/questionnaire-form";
+import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 
 type Company = {
   name: string | null; tradeName: string | null; registrationNumber: string | null; panNumber: string | null; gstNumber: string | null;
@@ -47,10 +48,10 @@ const PROFILE: { key: keyof Company; text: string; max?: number }[] = [
   { key: "safetyOfficerPhone", text: "Safety officer phone" },
 ];
 
-async function call<T>(url: string, method = "GET", json?: unknown): Promise<T> {
+async function call<T>(url: string, method = "GET", json?: unknown, extra?: Record<string, string>): Promise<T> {
   const res = await fetch(url, {
     method, cache: "no-store",
-    headers: json !== undefined ? { "content-type": "application/json" } : undefined,
+    headers: { ...(json !== undefined ? { "content-type": "application/json" } : {}), ...extra },
     body: json !== undefined ? JSON.stringify(json) : undefined,
   });
   if (!res.ok) throw new Error(await readApiError(res, "Something went wrong. Please try again."));
@@ -260,7 +261,7 @@ export function ContractorPrequalPortal({ token }: { token: string }) {
         docTypes={data.docTypes}
         docType={upload?.docType}
         questionCode={upload?.questionCode ?? null}
-        getUploadUrl={(file) => call(`${base}/upload-url`, "POST", { fileName: file.name, mimeType: file.type, fileSize: file.size })}
+        getUploadUrl={(file) => call(`${base}/upload-url`, "POST", { fileName: file.name, mimeType: file.type, fileSize: file.size }, FACE_BLUR_HEADERS)}
         record={async (m) => { await call(`${base}/documents`, "POST", m); }}
         onDone={async () => {
           setMsg({ tone: "ok", text: "Document uploaded." });

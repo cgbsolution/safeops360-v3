@@ -12,6 +12,7 @@ import { formatDateTime, cn } from "@/lib/utils";
 import { uploadObservationAttachment } from "@/components/observations/upload-helper";
 import { uploadNearMissAttachment } from "@/components/near-miss/upload-helper";
 import { stepDisplayName } from "@/lib/flra/terminology";
+import { errorText } from "@/lib/client-errors";
 
 type Task = {
   id: string;
@@ -222,7 +223,7 @@ export function ExecutionPanel({
         router.refresh();
       } else {
         const j = await res.json().catch(() => ({}));
-        setError(j.error ?? j.detail ?? `Submit failed (${res.status})`);
+        setError(errorText(j, `Submit failed (${res.status})`));
       }
     } catch (err: any) {
       setError(err?.message ?? "Network error. Check your connection and retry.");
@@ -459,7 +460,7 @@ export function VerificationPanel({ task }: { task: Task }) {
     if (res.ok) router.refresh();
     else {
       const e = await res.json().catch(() => ({}));
-      setError(e.error ?? e.detail ?? `Action failed (${res.status})`);
+      setError(errorText(e, `Action failed (${res.status})`));
     }
   }
 

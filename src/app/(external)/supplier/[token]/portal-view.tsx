@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 type Finding = {
   id: string;
@@ -245,11 +246,13 @@ function FindingCard({
     setBusy(true);
     setMsg(null);
     try {
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      file = await protectPhoto(file);
       // Two steps, like the internal evidence flow: ask for a signed target,
       // then PUT the bytes straight to storage so they never transit our API.
       const sig = await fetch(`/api/supplier-portal/${token}/upload-url`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({
           checkpointResponseId: finding.id,
           fileName: file.name,
@@ -257,7 +260,10 @@ function FindingCard({
           fileSize: file.size,
         }),
       });
-      if (!sig.ok) throw new Error("Upload is unavailable right now.");
+      if (!sig.ok) {
+        const j = sig.status === 422 ? await sig.json().catch(() => null) : null;
+        throw new Error(typeof j?.detail === "string" ? j.detail : "Upload is unavailable right now.");
+      }
       const { storagePath, signedUrl, signed_url, token: uploadToken } = await sig.json();
       const put = await fetch(signedUrl ?? signed_url, {
         method: "PUT",

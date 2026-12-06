@@ -23,6 +23,7 @@ import { readApiError } from "@/lib/client-errors";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export type PtwEvidence = {
   gpsLatitude: number | null;
@@ -42,9 +43,11 @@ export async function uploadPermitPhoto(
   file: File,
   category = "ACTION_EVIDENCE_PHOTO",
 ): Promise<string> {
+  // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+  file = await protectPhoto(file);
   const init = await fetch(`/api/ptw/${permitId}/attachments`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
     body: JSON.stringify({
       phase: "init",
       category,
@@ -61,7 +64,11 @@ export async function uploadPermitPhoto(
     headers: { "Content-Type": file.type || "image/jpeg" },
     body: file,
   });
-  if (!put.ok) throw new Error(`Photo upload failed (${put.status})`);
+  if (!put.ok) {
+    throw new Error(put.status === 402 || put.status === 413
+      ? "Photo storage is unavailable or the photo is too large, so it was not saved. Tell your administrator if this keeps happening."
+      : `The photo could not be stored (error ${put.status}). Try again in a minute.`);
+  }
 
   const done = await fetch(`/api/ptw/${permitId}/attachments`, {
     method: "POST",

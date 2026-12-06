@@ -8,6 +8,9 @@
     "src/app/api/copilot/chat/*/events/route.ts": {
       "maxDuration": 300
     },
+    "src/app/api/ptw/formats/jsl/scan/route.ts": {
+      "maxDuration": 120
+    },
     "src/app/api/**/*.ts": {
       "maxDuration": 30
     }

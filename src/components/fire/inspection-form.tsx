@@ -23,6 +23,7 @@ import {
   fireFetch, fireLabel, fmtDate, type ChecklistItem, type FireEquipment, type FireInspection, type ScanResult,
 } from "@/lib/fire/api";
 import { FireScanButton, FireStatusBadge } from "./shared";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 type Answer = { response?: "PASS" | "FAIL" | "NA"; remarks: string; photoPath?: string; photoPreview?: string; uploading?: boolean; photoError?: string };
 
@@ -77,8 +78,11 @@ export function InspectionForm({ code, scanned }: { code: string; scanned: boole
     }
     setAns(key, { uploading: true, photoError: undefined });
     try {
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      file = await protectPhoto(file);
       const init = await fireFetch<{ storagePath: string; uploadUrl: string }>("/api/fire/inspections/upload-url", {
         method: "POST",
+        headers: FACE_BLUR_HEADERS,
         json: { equipmentId: data.equipment.id, fileName: file.name || "photo.jpg", contentType: file.type || "image/jpeg", fileSize: file.size },
       });
       const put = await fetch(init.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "image/jpeg" }, body: file });

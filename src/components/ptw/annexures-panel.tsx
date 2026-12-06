@@ -31,7 +31,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { readApiError } from "@/lib/client-errors";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import { UserRefLabel, type UserDirectory } from "@/lib/users/user-ref";
 import type { PrecautionAnswer } from "@/lib/ptw/hazards";
 
@@ -241,7 +241,7 @@ export function AnnexuresPanel({
                 ) : (
                   "the approver"
                 )}{" "}
-                on {new Date(data.precautionsCertifiedAt!).toLocaleString()}. One signature
+                on {formatDateTime(data.precautionsCertifiedAt)}. One signature
                 covers every checklist below; they are now read-only.
               </div>
             </div>

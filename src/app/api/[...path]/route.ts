@@ -123,6 +123,10 @@ async function forward(req: NextRequest, params: { path: string[] }): Promise<Ne
   // read-only endpoint that accepts it. Every other endpoint ignores it.
   const kioskToken = req.headers.get("x-kiosk-token");
   if (kioskToken) headers["x-kiosk-token"] = kioskToken;
+  // DPDP: the browser's "faces in this photo were blurred on the device" (lib/privacy/face-blur.ts).
+  // The backend refuses to store or show the AI a photo without it.
+  const faceBlur = req.headers.get("x-face-blur");
+  if (faceBlur) headers["x-face-blur"] = faceBlur;
 
   let body: BodyInit | undefined;
   if (req.method !== "GET" && req.method !== "HEAD") {

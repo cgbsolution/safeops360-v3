@@ -42,6 +42,7 @@ import {
   issuesBySection,
   num,
   paperStage,
+  toLocalInput,
   type BackAnswer,
   type CheckAnswer,
   type CheckResult,
@@ -262,6 +263,10 @@ export function JslPermitForm({
                       />
                     )}
                     {low && <div className="mt-1 text-[11px] text-amber-800">Check this tick against the paper.</div>}
+                    {/* Handwritten reference numbers (HIRA/JSA no.) are where a read most often slips a digit. */}
+                    {review && !touched.has(key) && c.detail && a.detail && !low && (
+                      <div className="mt-1 text-[11px] text-slate-500">Read from handwriting: check it against the paper.</div>
+                    )}
                   </TableCell>
                   <TableCell className="align-top">
                     <RadioGroup
@@ -391,7 +396,7 @@ function Flagged({ f, label, children }: { f?: ReviewField; label?: string; chil
     : status === "low" ? "border-amber-300 bg-amber-50" : "border-transparent";
   const hint = status === "unreadable" ? "Written on the paper but could not be read"
     : status === "unresolved" ? f?.note ?? "Could not be matched"
-      : status === "low" ? `Check this: read with ${Math.round((f?.confidence ?? 0) * 100)}% confidence`
+      : status === "low" ? f?.note ?? `Check this: read with ${Math.round((f?.confidence ?? 0) * 100)}% confidence`
         : status === "ok" && f?.note ? f.note : null;
   return (
     <div className={cn("space-y-1 rounded-lg border", f ? "p-2" : "border-transparent", tone)}>
@@ -492,10 +497,9 @@ function GasSection({ def, rows, applies, hot, verdicts, issues, review, touched
   const setRow = (i: number, patch: Partial<GasRow>) => onChange(rows.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   const lim = def.gasLimits;
   const addRow = () => {
-    const now = new Date();
-    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const now = toLocalInput(new Date()); // plant clock, "YYYY-MM-DDTHH:MM"
     onChange([...rows, {
-      at: `${defaultDay || now.toISOString().slice(0, 10)}T${hhmm}`, o2: null, lel: null, toxicGas: null, toxicPpm: null,
+      at: defaultDay ? `${defaultDay}T${now.slice(11)}` : now, o2: null, lel: null, toxicGas: null, toxicPpm: null,
       toxicTlv: null, testerName: null, phase: rows.length ? "RETEST" : "BEFORE_ISSUE",
     }]);
   };
@@ -759,6 +763,23 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
               </TableRow>
             );
           })}
+          {(draft.record.loto.rows.length > 0 || draft.signatures.lotoConfirm?.signed) && (() => {
+            // The signature under the LOTO table ("isolations taken"): its time is when the
+            // isolations count as verified on the digital permit.
+            const v = draft.signatures.lotoConfirm ?? { signed: false, at: null, writtenName: null };
+            return (
+              <TableRow>
+                <TableCell className="text-sm"><span className="text-slate-500">LOTO · </span>Isolations confirmed</TableCell>
+                <TableCell className="text-center">
+                  <Checkbox checked={v.signed} aria-label="LOTO confirmation signed" onChange={(e) => setSig("lotoConfirm", { signed: e.target.checked })} />
+                </TableCell>
+                <TableCell><Input value={v.writtenName ?? ""} maxLength={120} aria-label="LOTO confirmation name written"
+                  onChange={(e) => setSig("lotoConfirm", { writtenName: e.target.value || null })} /></TableCell>
+                <TableCell><Input type="datetime-local" value={v.at ?? ""} aria-label="LOTO confirmation date and time"
+                  onChange={(e) => setSig("lotoConfirm", { at: e.target.value || null })} /></TableCell>
+              </TableRow>
+            );
+          })()}
         </TableBody>
       </Table>
       <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
@@ -867,6 +888,7 @@ export function IssueList({ issues, checking, verified = true }: {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
         <CheckCircle2 size={16} /> The form is complete.
+        {checking && <span className="text-xs font-normal text-emerald-700">Checking the form again…</span>}
       </div>
     );
   }
@@ -876,6 +898,8 @@ export function IssueList({ issues, checking, verified = true }: {
       <div className="font-medium">
         {errs.length ? `${errs.length} thing${errs.length === 1 ? "" : "s"} to complete` : "Points for the issuer to note"}
         {warns.length && errs.length ? ` · ${warns.length} to note` : ""}
+        {/* The list below is the last answer; say so while the latest change is being checked. */}
+        {checking && <span className="ml-2 text-xs font-normal text-amber-700">Checking the form again…</span>}
       </div>
       {Object.entries(grouped).map(([section, list]) => (
         <div key={section}>

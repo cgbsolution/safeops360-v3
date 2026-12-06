@@ -2,6 +2,8 @@
 // Payload: GET /api/ptw/control-center (safeops_360_bakend/app/services/ptw_ops/payload.py).
 // Formatters are pure and unit-tested (src/lib/ptw/ops.test.ts, `npm run test:unit`).
 
+import { APP_TIME_ZONE } from "../utils";
+
 export type Severity = "critical" | "high" | "medium" | "low";
 export type RangeKey = "shift" | "today" | "7d";
 
@@ -211,7 +213,7 @@ export function fmtAgo(from: Date | string | null | undefined, now: Date = new D
 export function fmtClock(d: Date | string | null | undefined): string {
   if (!d) return "";
   const t = typeof d === "string" ? new Date(d) : d;
-  return t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: APP_TIME_ZONE });
 }
 
 /** Percent for a compliance bar; null (no denominator) → "n/a". */

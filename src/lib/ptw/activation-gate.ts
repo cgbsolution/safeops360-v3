@@ -6,6 +6,7 @@
 // engine (Python side) is the actual enforcement point on transition.
 
 import { prisma } from "@/lib/prisma";
+import { formatDateTime } from "@/lib/utils";
 
 export type GateBlocker = {
   code:
@@ -181,7 +182,7 @@ export async function getPtwActivationGate(
     status.ok = false;
     status.blockers.push({
       code: "PERMIT_EXPIRED",
-      message: `Validity ended on ${new Date(permit.validTo).toUTCString()}. Extend before activation.`,
+      message: `Validity ended on ${formatDateTime(permit.validTo)}. Extend before activation.`,
       severity: "ERROR"
     });
   }

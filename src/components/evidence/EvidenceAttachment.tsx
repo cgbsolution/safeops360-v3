@@ -30,6 +30,7 @@ import { useToast } from "@/components/ui/toast";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 // Cross-cutting document classes (mirror app/schemas/attachment.py). The ones
 // the AI extraction layer (§6) keys off are SDS / certificate / license.
@@ -130,9 +131,11 @@ export function EvidenceAttachment({
       }
       setPending((p) => [...p, { tempId, fileName: file.name, status: "uploading" }]);
       try {
+        // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+        file = await protectPhoto(file);
         const initRes = await fetch(base, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
           body: JSON.stringify({
             phase: "init",
             category,

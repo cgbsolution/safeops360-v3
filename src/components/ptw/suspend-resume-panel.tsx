@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { PauseCircle, PlayCircle, AlertOctagon, Loader2 } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
+import { errorText } from "@/lib/client-errors";
 import {
   EvidenceCapture,
   evidenceComplete,
@@ -67,7 +68,7 @@ export function SuspendResumePanel({
       router.refresh();
     } else {
       const j = await r.json().catch(() => ({}));
-      setError(j.error ?? j.detail ?? "Suspend failed");
+      setError(errorText(j, "Suspend failed"));
     }
   }
 
@@ -86,7 +87,7 @@ export function SuspendResumePanel({
       router.refresh();
     } else {
       const j = await r.json().catch(() => ({}));
-      setError(j.error ?? j.detail ?? "Resume failed");
+      setError(errorText(j, "Resume failed"));
     }
   }
 
@@ -112,7 +113,7 @@ export function SuspendResumePanel({
             </div>
           )}
           {!canAct ? (
-            <p className="text-xs text-slate-500">Only HSE Manager / Admin can resume.</p>
+            <p className="text-xs text-slate-500">An HSE Manager or Admin with access to this permit resumes it.</p>
           ) : mode === "resume" ? (
             <>
               <div className="space-y-2">

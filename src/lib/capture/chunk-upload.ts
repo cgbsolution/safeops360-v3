@@ -5,6 +5,8 @@
 // complete; every step is idempotent, so a dropped connection just resumes.
 
 import type { WizardMedia } from "@/lib/capture/types";
+import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
+import { mediaBytes } from "@/components/capture/upload";
 
 const CHUNK_SIZE = 2 * 1024 * 1024;
 
@@ -31,18 +33,20 @@ function toBase64(bytes: Uint8Array): string {
 
 export async function chunkedUpload(submissionId: string, media: WizardMedia): Promise<boolean> {
   try {
-    const totalChunks = Math.max(1, Math.ceil(media.blob.size / CHUNK_SIZE));
-    const sha256 = await sha256Hex(media.blob);
+    // DPDP: a photo is face-blurred on this device before any chunk is sent (see mediaBytes).
+    const { blob, fileName, mimeType } = await mediaBytes(media);
+    const totalChunks = Math.max(1, Math.ceil(blob.size / CHUNK_SIZE));
+    const sha256 = await sha256Hex(blob);
 
     const initRes = await fetch("/api/capture/uploads/init", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
       body: JSON.stringify({
         clientMediaId: media.clientMediaId,
-        fileName: media.fileName,
-        mimeType: media.mimeType,
+        fileName,
+        mimeType,
         kind: media.kind,
-        totalSize: media.blob.size,
+        totalSize: blob.size,
         chunkSize: CHUNK_SIZE,
         totalChunks,
         sha256,
@@ -57,7 +61,7 @@ export async function chunkedUpload(submissionId: string, media: WizardMedia): P
 
     if (!init.alreadyStored) {
       const received = new Set(init.receivedIndexes);
-      const buf = new Uint8Array(await media.blob.arrayBuffer());
+      const buf = new Uint8Array(await blob.arrayBuffer());
       for (let index = 0; index < totalChunks; index++) {
         if (received.has(index)) continue; // resume: skip what the server has
         const slice = buf.subarray(index * CHUNK_SIZE, Math.min((index + 1) * CHUNK_SIZE, buf.length));
@@ -72,7 +76,7 @@ export async function chunkedUpload(submissionId: string, media: WizardMedia): P
 
     const completeRes = await fetch(`/api/capture/uploads/${init.sessionId}/complete`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
       body: JSON.stringify({ submissionId, durationSec: media.durationSec ?? null }),
     });
     return completeRes.ok;

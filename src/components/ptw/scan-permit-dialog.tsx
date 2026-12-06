@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import type { PtwDraft } from "@/lib/ptw/wizard-config";
 import { PPE_CATALOG } from "@/lib/ptw/wizard-config";
 import type { ScanField, ScanResult } from "@/lib/ptw/control-center";
+import { FACE_BLUR_HEADERS, protectPhotos } from "@/lib/privacy/face-blur";
 
 export const MAX_FILES = 4;
 // The browser → API proxy carries JSON text and is capped near 4.5 MB per
@@ -81,7 +82,13 @@ async function shrinkImage(file: File, edge: number, quality: number): Promise<B
   }
 }
 
-export async function encodeForScan(files: File[]): Promise<{ name: string; mimeType: string; dataB64: string }[]> {
+/** Long edge and JPEG quality to try, largest first; the first set that fits MAX_PAYLOAD_B64 is sent. */
+export type ScanEncodeLadder = readonly (readonly [number, number])[];
+const DEFAULT_LADDER: ScanEncodeLadder = [[1800, 0.82], [1400, 0.72], [1100, 0.65]];
+
+export async function encodeForScan(
+  files: File[], ladder: ScanEncodeLadder = DEFAULT_LADDER,
+): Promise<{ name: string; mimeType: string; dataB64: string }[]> {
   if (files.some((f) => f.type === "application/pdf")) {
     const pdf = files[0];
     if (pdf.size > MAX_PDF_BYTES) {
@@ -89,9 +96,12 @@ export async function encodeForScan(files: File[]): Promise<{ name: string; mime
     }
     return [{ name: pdf.name, mimeType: pdf.type, dataB64: await blobToB64(pdf) }];
   }
-  for (const [edge, q] of [[1800, 0.82], [1400, 0.72], [1100, 0.65]] as const) {
+  // DPDP: every face on the scanned pages is blurred on this device before the AI reads them.
+  // Throws a readable FaceBlurError: then nothing is sent.
+  const safe = await protectPhotos(files);
+  for (const [edge, q] of ladder) {
     const out = [];
-    for (const f of files) {
+    for (const f of safe) {
       const blob = await shrinkImage(f, edge, q);
       out.push({ name: f.name.replace(/\.\w+$/, "") + ".jpg", mimeType: "image/jpeg", dataB64: await blobToB64(blob) });
     }
@@ -157,7 +167,7 @@ export function ScanPermitDialog({
       const files = await encodeForScan(picked.map((p) => p.file));
       const res = await fetch("/api/ptw/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({ plantId, files }),
       });
       if (!res.ok) throw new Error(await readApiError(res, "The scan could not be read"));

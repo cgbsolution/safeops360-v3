@@ -204,32 +204,25 @@ export function UserPicker(props: UserPickerProps) {
     const missing = selectedIds.filter((id) => !selectedCache[id]);
     if (missing.length === 0) return;
     let cancelled = false;
-    Promise.all(
-      missing.map((id) =>
-        fetch(`/api/users?take=1&q=${encodeURIComponent("")}&id=${id}`)
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null)
-      )
-    ).then(() => {
-      if (cancelled) return;
-      // Fall back: if /api/users doesn't support id lookup, request all and pick by id
-      fetch(`/api/users?take=100`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!data || cancelled) return;
-          const list: PickerUser[] = data.users ?? [];
-          setSelectedCache((prev) => {
-            const next = { ...prev };
-            list.forEach((u) => {
-              if (selectedIds.includes(u.id)) next[u.id] = u;
-            });
-            return next;
+    // Look the preset people up by id: they can be anywhere in the user list, not
+    // only in its first page. (An older API ignores `id` and returns the first 100
+    // users; they are matched by id all the same.)
+    fetch(`/api/users?take=100&id=${missing.map(encodeURIComponent).join(",")}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || cancelled) return;
+        const list: PickerUser[] = data.users ?? [];
+        setSelectedCache((prev) => {
+          const next = { ...prev };
+          list.forEach((u) => {
+            if (selectedIds.includes(u.id)) next[u.id] = u;
           });
-        })
-        .catch(() => {
-          /* ignore */
+          return next;
         });
-    });
+      })
+      .catch(() => {
+        /* the trigger keeps its placeholder; picking again still works */
+      });
     return () => {
       cancelled = true;
     };

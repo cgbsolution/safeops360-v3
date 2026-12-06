@@ -47,6 +47,7 @@ import { RcaEditor, useRcaMethodSwitcher } from "@/components/incidents/rca-edit
 import { type RcaMethod, RCA_METHODS_LIST, emptyDataFor, isEmptyRcaData } from "@/lib/rca/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toOptions, useCopilotForm } from "@/components/copilot/use-copilot-form";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 type Plant = { id: string; name: string; areas: { id: string; name: string }[] };
 type Department = { id: string; plantId: string; name: string };
@@ -967,15 +968,17 @@ export function IncidentForm({ plants }: { plants: Plant[] }) {
 // ─── Photo upload helper (two-phase: init → presigned PUT → complete) ───
 async function uploadOnePhoto(incidentId: string, photo: LocalPhoto): Promise<void> {
   try {
+    // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+    const file = await protectPhoto(photo.file);
     const initRes = await fetch(`/api/incidents/${incidentId}/attachments`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
       body: JSON.stringify({
         phase: "init",
         category: "INITIAL_PHOTO",
-        fileName: photo.file.name,
-        fileSize: photo.file.size,
-        mimeType: photo.file.type
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type
       })
     });
     if (!initRes.ok) return;
@@ -983,8 +986,8 @@ async function uploadOnePhoto(incidentId: string, photo: LocalPhoto): Promise<vo
     if (!init.uploadUrl || !init.attachmentId) return;
     const putRes = await fetch(init.uploadUrl, {
       method: "PUT",
-      headers: { "Content-Type": photo.file.type },
-      body: photo.file
+      headers: { "Content-Type": file.type },
+      body: file
     });
     if (!putRes.ok) return;
     await fetch(`/api/incidents/${incidentId}/attachments`, {

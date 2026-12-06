@@ -4,6 +4,7 @@
 // app/routers/psi.py serialisers.
 
 import { readApiError } from "@/lib/client-errors";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export type PlantOption = { id: string; code: string; name: string };
 
@@ -242,8 +243,11 @@ export type AdvisorAnswer = {
 
 /** Two-phase upload of a PSI document revision's file (init -> PUT -> complete). */
 export async function uploadPsiFile(docId: string, file: File): Promise<PsiDocument> {
+  // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+  file = await protectPhoto(file);
   const init = await psFetch<{ uploadUrl: string }>(`/api/psi/documents/${docId}/file`, {
     method: "POST",
+    headers: FACE_BLUR_HEADERS,
     json: { phase: "init", fileName: file.name, fileSize: file.size, mimeType: file.type || "application/octet-stream" },
   });
   const put = await fetch(init.uploadUrl, {

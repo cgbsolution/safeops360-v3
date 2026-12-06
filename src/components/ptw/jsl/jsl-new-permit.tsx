@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { uploadPermitPhoto } from "@/components/ptw/evidence-capture";
-import { ACCEPT, MAX_FILES, PermitCameraDialog, encodeForScan } from "@/components/ptw/scan-permit-dialog";
+import { ACCEPT, MAX_FILES, PermitCameraDialog, encodeForScan, type ScanEncodeLadder } from "@/components/ptw/scan-permit-dialog";
 import { readApiError } from "@/lib/client-errors";
 import { cn } from "@/lib/utils";
 import {
@@ -35,6 +35,7 @@ import {
   type ScanReview,
 } from "@/lib/ptw/jsl-cwp";
 import { IssueList, JslPermitForm, type JslDraft } from "./jsl-permit-form";
+import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 
 type Option = { id: string; name: string };
 type Picked = { file: File; url: string };
@@ -69,8 +70,10 @@ function draftFromReview(r: ScanReview): JslDraft {
   };
 }
 
-/** The server's verdict on the draft, refreshed shortly after each change. */
-function useJslCheck(draft: JslDraft | null) {
+/** The server's verdict on the draft, refreshed shortly after each change.
+ *  `stage` is where the permit will start (DIGITAL or the paper stage), so the
+ *  server can tell whether its validity has already run out. */
+function useJslCheck(draft: JslDraft | null, stage: string | null, plantId: string) {
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
   const seq = useRef(0);
@@ -84,7 +87,9 @@ function useJslCheck(draft: JslDraft | null) {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             record: draft.record, validFrom: draft.validFrom || null, validTo: draft.validTo || null,
-            location: draft.location, workDescription: draft.workDescription,
+            location: draft.location, workDescription: draft.workDescription, stage,
+            // A paper permit: the server also says if this paper is already digitised.
+            ...(stage && stage !== "DIGITAL" ? { plantId, paperSerialNo: draft.paperSerialNo || null } : {}),
           }),
         });
         if (res.ok && n === seq.current) setCheck(await res.json());
@@ -95,7 +100,7 @@ function useJslCheck(draft: JslDraft | null) {
       }
     }, 450);
     return () => clearTimeout(t);
-  }, [draft]);
+  }, [draft, stage, plantId]);
   return { check, checking };
 }
 
@@ -189,7 +194,7 @@ function DigitalPermit({ def, ready, plant, areas, currentUser, hira }: {
       record: { ...d.record, safetyChecks: { S1: { answer: "YES", detail: hira.studyNumber } } },
     };
   });
-  const { check, checking } = useJslCheck(draft);
+  const { check, checking } = useJslCheck(draft, "DIGITAL", plant.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const issues = useMemo(() => [...(check?.issues ?? []), ...digitalExtraIssues(draft, currentUser.id)], [check, draft, currentUser.id]);
@@ -252,6 +257,11 @@ function SubmitBar({ issues, checking, verified, error, children }: {
   );
 }
 
+// The server cuts each page into overlapping strips so handwriting reaches the AI large
+// enough to read (dates, HIRA and lock numbers). That needs a bigger photo than the generic
+// scan sends; it steps down when four photos would pass the upload cap.
+const JSL_SCAN_LADDER: ScanEncodeLadder = [[2400, 0.82], [1800, 0.82], [1400, 0.72], [1100, 0.65]];
+
 // ── digitise a paper permit ──────────────────────────────────────────────────
 function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: boolean; plant: Option; areas: Option[] }) {
   const router = useRouter();
@@ -265,7 +275,7 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; failed: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const { check, checking } = useJslCheck(draft);
+  const { check, checking } = useJslCheck(draft, draft ? paperStage(draft.signatures) : null, plant.id);
 
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
@@ -298,9 +308,9 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
     setStage("reading");
     setPickError(null);
     try {
-      const files = await encodeForScan(picked.map((p) => p.file));
+      const files = await encodeForScan(picked.map((p) => p.file), JSL_SCAN_LADDER);
       const res = await fetch("/api/ptw/formats/jsl/scan", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({ plantId: plant.id, files }),
       });
       if (!res.ok) throw new Error(await readApiError(res, "The permit could not be read"));
@@ -433,7 +443,7 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
           )}
           {stage === "reading" && (
             <div className="flex items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
-              <Loader2 size={16} className="animate-spin" /> Reading both sides of the permit. This takes up to about 25 seconds.
+              <Loader2 size={16} className="animate-spin" /> Reading both sides of the permit. This usually takes 15 to 30 seconds.
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -456,7 +466,8 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
   const peopleMissing = !draft.receiverId || !draft.issuerId || !draft.areaInchargeId;
   const serverIssues = check?.issues ?? [];
   // Unsigned by the issuer: it goes to them in the tool, so the form must be complete.
-  const issues: Issue[] = stageNow === "ISSUER" ? [...serverIssues] : serverIssues.map((i) => ({ ...i, severity: "warning" as const }));
+  const issues: Issue[] = stageNow === "ISSUER" ? [...serverIssues]
+    : serverIssues.map((i) => (i.blocking ? i : { ...i, severity: "warning" as const }));
   if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
   const blocking = issues.some((i) => i.severity === "error");

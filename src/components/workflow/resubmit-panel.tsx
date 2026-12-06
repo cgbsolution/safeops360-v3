@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,19 @@ export function ResubmitPanel({
   instanceId,
   rejectionReason,
   rejectedBy,
-  rejectedAt
+  rejectedAt,
+  description,
+  extraAction
 }: {
   instanceId: string;
   rejectionReason: string | null;
   rejectedBy: string | null;
   rejectedAt: Date | string | null;
+  /** Replaces the default "update the record, then re-submit" line, for records
+   *  that cannot be edited after they are sent (permits). */
+  description?: string;
+  /** Shown beside the re-submit button, e.g. a link to raise a fresh record. */
+  extraAction?: ReactNode;
 }) {
   const router = useRouter();
   const [comments, setComments] = useState("");
@@ -52,7 +59,7 @@ export function ResubmitPanel({
           <AlertTriangle size={18} /> This record was rejected — rework required
         </CardTitle>
         <CardDescription className="text-rose-700">
-          Update the record as needed, then re-submit it back into the review queue.
+          {description ?? "Update the record as needed, then re-submit it back into the review queue."}
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-4 space-y-3">
@@ -86,6 +93,7 @@ export function ResubmitPanel({
           <Button onClick={submit} disabled={busy} variant="success">
             <RotateCcw size={14} /> {busy ? "Re-submitting…" : "Re-submit for review"}
           </Button>
+          {extraAction}
         </div>
       </CardContent>
     </Card>

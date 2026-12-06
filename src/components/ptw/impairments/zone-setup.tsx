@@ -16,6 +16,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { readApiError } from "@/lib/client-errors";
 import { PERMIT_TYPES, type ZoneGuidance } from "@/lib/ptw/ops";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 type Pt = { x: number; y: number };
 type Layout = {
@@ -103,10 +104,12 @@ export function ZoneSetup({ plantId }: { plantId: string | null }) {
   }
 
   async function upload(file: File) {
-    const fd = new FormData();
-    fd.append("file", file);
     try {
-      await call(`/api/ptw/layout/image?plant=${plantId}`, { method: "POST", body: fd });
+      // DPDP: a photographed or aerial layout is face-blurred on this device first (an SVG drawing passes as is).
+      const safe = await protectPhoto(file);
+      const fd = new FormData();
+      fd.append("file", safe);
+      await call(`/api/ptw/layout/image?plant=${plantId}`, { method: "POST", body: fd, headers: FACE_BLUR_HEADERS });
       setMsg({ ok: true, text: "Layout image uploaded." });
       await load();
     } catch (e: any) {

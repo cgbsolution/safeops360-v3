@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 // MOC supporting-documents uploader + list. Two-phase Supabase signed-URL flow
 // (clone of components/erm/risk-attachments.tsx) retargeted to the MOC
@@ -134,16 +135,18 @@ export function MocAttachments({ crId, canEdit = true }: { crId: string; canEdit
   async function uploadOne(local: LocalFile, cat: string, cap: string) {
     setUploads((prev) => prev.map((f) => (f.tempId === local.tempId ? { ...f, status: "uploading" } : f)));
     try {
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      const file = await protectPhoto(local.file);
       const initRes = await fetch(base, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phase: "init", category: cat, fileName: local.file.name, fileSize: local.file.size, mimeType: local.file.type })
+        headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
+        body: JSON.stringify({ phase: "init", category: cat, fileName: file.name, fileSize: file.size, mimeType: file.type })
       });
       if (initRes.status === 503) throw new Error("File storage is not configured in this environment.");
       const initJson = await initRes.json().catch(() => ({}));
       if (!initRes.ok) throw new Error(initJson.detail || initJson.error || "Init failed");
 
-      const putRes = await fetch(initJson.uploadUrl, { method: "PUT", headers: { "Content-Type": local.file.type }, body: local.file });
+      const putRes = await fetch(initJson.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
       if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
 
       const completeRes = await fetch(base, {

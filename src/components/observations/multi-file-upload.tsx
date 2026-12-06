@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Camera, Upload, X, Image as ImageIcon, FileText, Film, Loader2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export type UploadedAttachment = {
   id: string;
@@ -108,26 +109,29 @@ export function ObservationMultiFileUpload({
   async function uploadOne(local: LocalFile) {
     setFiles((prev) => prev.map((f) => (f.tempId === local.tempId ? { ...f, status: "uploading" } : f)));
     try {
+      // EXIF (GPS, time) is read from the original: the blurred copy is re-encoded without it.
       const exif = await extractExif(local.file);
+      // DPDP: every face is blurred on this device before upload. Throws → nothing is sent.
+      const file = await protectPhoto(local.file);
 
       const initRes = await fetch(`/api/observations/${observationId}/attachments`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
         body: JSON.stringify({
           phase: "init",
           category,
-          fileName: local.file.name,
-          fileSize: local.file.size,
-          mimeType: local.file.type
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type
         })
       });
       const initJson = await initRes.json();
-      if (!initRes.ok) throw new Error(initJson.error ?? "Init failed");
+      if (!initRes.ok) throw new Error(initJson.error ?? (typeof initJson.detail === "string" ? initJson.detail : "Init failed"));
 
       const putRes = await fetch(initJson.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": local.file.type },
-        body: local.file
+        headers: { "Content-Type": file.type },
+        body: file
       });
       if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
 
@@ -151,9 +155,9 @@ export function ObservationMultiFileUpload({
 
       onUploaded?.({
         id: initJson.attachmentId,
-        fileName: local.file.name,
-        fileSize: local.file.size,
-        mimeType: local.file.type,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type,
         exifData: exif
       });
     } catch (e: any) {
