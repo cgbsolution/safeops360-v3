@@ -12,6 +12,7 @@
 // someone on site can confirm a control is in place.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, FileText, Loader2, RefreshCcw, ScanLine, SwitchCamera, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +29,8 @@ import type { PtwDraft } from "@/lib/ptw/wizard-config";
 import { PPE_CATALOG } from "@/lib/ptw/wizard-config";
 import type { ScanField, ScanResult } from "@/lib/ptw/control-center";
 import { FACE_BLUR_HEADERS, protectPhotos } from "@/lib/privacy/face-blur";
+import { handOffScanFiles } from "@/lib/ptw/scan-handoff";
+import { SimilarNames } from "@/components/ptw/similar-names";
 
 export const MAX_FILES = 4;
 // The browser → API proxy carries JSON text and is capped near 4.5 MB per
@@ -113,7 +116,7 @@ export async function encodeForScan(
 const pct = (c: number) => `${Math.round(c * 100)}%`;
 
 export function ScanPermitDialog({
-  open, onOpenChange, plantId, plantName, areas, contractors, onApply,
+  open, onOpenChange, plantId, plantName, areas, contractors, departments, onSwitchPlant, onApply,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -121,6 +124,10 @@ export function ScanPermitDialog({
   plantName?: string | null;
   areas: Option[];
   contractors: Option[];
+  /** The plant's departments; without them the department is picked on the form. */
+  departments?: Option[];
+  /** Move the form to another plant (one on the standard wizard); the dialog then reads the scan again for it. */
+  onSwitchPlant?: (plantId: string) => void;
   /** Fill the wizard with the reviewed draft; `files` are attached to the permit once it is created. */
   onApply: (draft: PtwDraft, files: File[], summary: { paperPermitNumber: string | null; flagged: number }) => void;
 }) {
@@ -132,6 +139,7 @@ export function ScanPermitDialog({
   const [edited, setEdited] = useState<Set<string>>(new Set());
   const [cameraOpen, setCameraOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const router = useRouter();
 
   const reset = useCallback(() => {
     setPicked((p) => { p.forEach((x) => URL.revokeObjectURL(x.url)); return []; });
@@ -159,16 +167,17 @@ export function ScanPermitDialog({
     setError(msg);
   }
 
-  async function read() {
+  async function read(forPlantId: string = plantId) {
     if (!picked.length) return;
     setStage("reading");
     setError(null);
+    setEdited(new Set());
     try {
       const files = await encodeForScan(picked.map((p) => p.file));
       const res = await fetch("/api/ptw/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...FACE_BLUR_HEADERS },
-        body: JSON.stringify({ plantId, files }),
+        body: JSON.stringify({ plantId: forPlantId, files }),
       });
       if (!res.ok) throw new Error(await readApiError(res, "The scan could not be read"));
       const j = (await res.json()) as ScanResult;
@@ -192,6 +201,23 @@ export function ScanPermitDialog({
     setDraft((d) => ({ ...d, [k]: v }));
     setEdited((s) => new Set(s).add(fieldKey));
   }
+
+  // The paper belongs to another plant: its people, department and area exist only there.
+  // A plant on its own permit form (JSL Hisar) gets the same photos on its own form, which
+  // reads them at once; any other plant is set on this form and the scan is read again for it.
+  function moveToSuggestedPlant() {
+    const s = result?.plantSuggestion;
+    if (!s) return;
+    if (s.format) {
+      handOffScanFiles(s.id, picked.map((p) => p.file));
+      onOpenChange(false);
+      router.push(`/ptw/new?plantId=${encodeURIComponent(s.id)}&scan=1`);
+      return;
+    }
+    onSwitchPlant?.(s.id);
+    void read(s.id);
+  }
+  const canMove = !!result?.plantSuggestion && (!!result.plantSuggestion.format || !!onSwitchPlant);
 
   function apply() {
     if (!result) return;
@@ -285,6 +311,18 @@ export function ScanPermitDialog({
               ))}
             </div>
             <div className="space-y-3">
+              {result.plantSuggestion && canMove && (
+                <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <div>
+                    <span className="font-medium">This paper permit is from {result.plantSuggestion.name}.</span>{" "}
+                    You are raising it at {plantName ?? "another plant"}, so the people, department and area on it cannot be matched here.
+                    {result.plantSuggestion.format ? " That plant uses its own permit form; the same photos are read there." : ""}
+                  </div>
+                  <Button type="button" size="sm" onClick={moveToSuggestedPlant}>
+                    Raise it at {result.plantSuggestion.name}
+                  </Button>
+                </div>
+              )}
               <Summary result={result} flagged={flagged} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <ReviewField f={fieldByKey.get("permitType")} edited={edited.has("permitType")} label="Permit type">
@@ -322,10 +360,17 @@ export function ScanPermitDialog({
                     {contractors.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                   </Select>
                 </ReviewField>
-                <ReviewField f={fieldByKey.get("department")} edited={false} label="Department">
-                  <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">
-                    {(fieldByKey.get("department")?.display as string) ?? "Pick on the form"}
-                  </div>
+                <ReviewField f={fieldByKey.get("department")} edited={edited.has("department")} label="Department">
+                  {departments ? (
+                    <Select value={draft.departmentId ?? ""} onValueChange={(v) => set("department", "departmentId", v || null)} aria-label="Department">
+                      <SelectItem value="">Not set</SelectItem>
+                      {departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                    </Select>
+                  ) : (
+                    <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">
+                      {(fieldByKey.get("department")?.display as string) ?? "Pick on the form"}
+                    </div>
+                  )}
                 </ReviewField>
                 {([
                   ["issuerName", "issuerId", "Issuer"],
@@ -335,6 +380,9 @@ export function ScanPermitDialog({
                 ] as const).map(([fk, dk, label]) => (
                   <ReviewField key={fk} f={fieldByKey.get(fk)} edited={edited.has(fk)} label={label}>
                     <UserPicker value={draft[dk] ?? null} onChange={(id) => set(fk, dk, id)} filter={{ plantId }} placeholder={`Pick the ${label.toLowerCase()}`} />
+                    {!edited.has(fk) && !draft[dk] && (
+                      <SimilarNames items={fieldByKey.get(fk)?.candidates} onPick={(id) => set(fk, dk, id)} />
+                    )}
                   </ReviewField>
                 ))}
               </div>
@@ -352,7 +400,7 @@ export function ScanPermitDialog({
           ) : (
             <>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button type="button" onClick={read} disabled={!picked.length || stage === "reading"}>
+              <Button type="button" onClick={() => void read()} disabled={!picked.length || stage === "reading"}>
                 {stage === "reading" ? <Loader2 size={14} className="animate-spin" /> : <ScanLine size={14} />} Read the permit
               </Button>
             </>
@@ -423,8 +471,12 @@ function Lists({ result }: { result: OkResult }) {
     <div className="grid gap-2 text-xs sm:grid-cols-2">
       <Box title={`Crew (${l.crew.filter((c) => c.matchedName).length} of ${l.crew.length} matched)`}>
         {l.crew.length === 0 ? "None read." : l.crew.map((c) => (
-          <div key={c.name} className={cn(!c.matchedName && "text-rose-700")}>
-            {c.name}{c.matchedName && c.matchedName !== c.name ? ` → ${c.matchedName}` : ""}{!c.matchedName ? " (not found, add on the form)" : ""}
+          <div key={c.name} className={cn(!c.matchedName && "text-amber-800")}>
+            {c.name}{c.matchedName && c.matchedName !== c.name ? ` → ${c.matchedName}` : ""}
+            {!c.matchedName ? " (no user with this name, add on the form)" : ""}
+            {!c.matchedName && c.candidates?.length ? (
+              <span className="text-slate-500"> · similar: {c.candidates.map((x) => x.name).join(", ")}</span>
+            ) : null}
           </div>
         ))}
         {crewUnmatched.length > 0 && <div className="mt-1 text-slate-500">Contract workers without a user account are added on the form.</div>}

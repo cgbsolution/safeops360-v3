@@ -60,6 +60,7 @@ import { ScanPermitDialog } from "@/components/ptw/scan-permit-dialog";
 import { uploadPermitPhoto } from "@/components/ptw/evidence-capture";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { type PlanAdvisory, planAdvisories } from "@/lib/ptw/advisories";
+import { toLocalInput } from "@/lib/ptw/jsl-cwp";
 import {
   AlertCircle, ChevronLeft, ChevronRight, Check, Trash2, Clock, Flame, Wrench, Users, ShieldAlert, Zap, HardHat,
   Pickaxe, Hammer, Anchor, ListChecks, ClipboardList, Sparkles, History, AlertTriangle, Info, ScanLine
@@ -167,10 +168,17 @@ export function PermitForm({
       : "HOT_WORK";
   const [type, setType] = useState<string>(initialType);
   const typeMeta = useMemo<TypeMeta>(() => TYPES.find((t) => t.value === type) ?? TYPES[0], [type]);
-  const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  const defaultEnd = new Date(Date.now() + 4 * 3_600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  const [validFrom, setValidFrom] = useState(nowLocal);
-  const [validTo, setValidTo] = useState(defaultEnd);
+  // Default window: from the next quarter hour, for 4 hours, on the plant's clock. Worked out
+  // from the runtime's own zone, the server render (UTC on Vercel) and the browser (IST)
+  // disagreed by 5.5 h and the page failed to hydrate.
+  const [defaults] = useState(() => {
+    const from = new Date();
+    from.setSeconds(0, 0);
+    from.setMinutes(Math.ceil(from.getMinutes() / 15) * 15);
+    return { from: toLocalInput(from), to: toLocalInput(new Date(from.getTime() + 4 * 3_600_000)) };
+  });
+  const [validFrom, setValidFrom] = useState(defaults.from);
+  const [validTo, setValidTo] = useState(defaults.to);
   const validityHours = useMemo(() => {
     const a = new Date(validFrom).getTime();
     const b = new Date(validTo).getTime();
@@ -260,7 +268,11 @@ export function PermitForm({
   const needsRescue = unionControls.has("RESCUE_PLAN");
   // "Does this plan make sense?" — e.g. a 10-minute hot work permit. Advisory,
   // not a hard rule; recomputed every render so "starts in N min" stays current.
-  const advisories = planAdvisories({ type, extraHazards: hazards, validFrom, validTo });
+  // Advisories depend on "now", so they are worked out in the browser only (after mount):
+  // a server render would compare against another clock and fail to hydrate.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const advisories = mounted ? planAdvisories({ type, extraHazards: hazards, validFrom, validTo }) : [];
   const advisoryWarnings = advisories.filter((a) => a.level === "warning");
 
   // Latest values for callbacks handed to the copilot bridge.
@@ -876,6 +888,8 @@ export function PermitForm({
           plantName={selectedPlant?.name}
           areas={selectedPlant?.areas ?? []}
           contractors={contractors}
+          departments={departments.map((d) => ({ id: d.id, name: d.name }))}
+          onSwitchPlant={(next) => { setPlantId(next); setAreaId(""); setDepartmentId(""); }}
           onApply={(draft, files, info) => {
             applyDraftPatch(draft);
             setScanSource({ files, paperNo: info.paperPermitNumber, flagged: info.flagged });

@@ -107,6 +107,8 @@ export type ScanField = {
   confidence: number;
   status: ScanFieldStatus;
   note: string | null;
+  /** Unresolved people: users with a similar name, offered (never picked) for a one-click choice. */
+  candidates?: { id: string; name: string }[];
 };
 
 export type ScanResult =
@@ -116,7 +118,7 @@ export type ScanResult =
       fields: ScanField[];
       lists: {
         extraHazards: { value: string[]; confidence: number };
-        crew: { name: string; role: string; confidence: number; matchedName: string | null }[];
+        crew: { name: string; role: string; confidence: number; matchedName: string | null; candidates?: { id: string; name: string }[] }[];
         isolations: { isolationType: string; description: string; isolationPointTag: string; lotoTagNumber: string | null; confidence: number }[];
         ppe: { value: string[]; confidence: number };
         gasReadings: { parameter: string; value: number; unit: string; confidence: number }[];
@@ -127,6 +129,9 @@ export type ScanResult =
       warnings: string[];
       notes: string | null;
       source: { kind: "images" | "pdf"; files: number; textOnly: boolean };
+      /** The plant the paper names, when it is another plant the user may raise permits at.
+       *  `format` is set when that plant uses its own permit form (JSL Hisar). */
+      plantSuggestion?: { id: string; name: string; format: string | null } | null;
     }
   | { ok: false; reason: string; message: string };
 

@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { uploadPermitPhoto } from "@/components/ptw/evidence-capture";
 import { ACCEPT, MAX_FILES, PermitCameraDialog, encodeForScan, type ScanEncodeLadder } from "@/components/ptw/scan-permit-dialog";
 import { readApiError } from "@/lib/client-errors";
+import { takeScanFiles } from "@/lib/ptw/scan-handoff";
 import { cn } from "@/lib/utils";
 import {
   STAGE_LABEL,
@@ -302,6 +303,31 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
     });
     setPickError(msg);
   }, []);
+
+  // Photos handed over by the standard wizard's scan (a JSL paper scanned while raising at
+  // another plant): show them and read them at once, without asking for them again.
+  // Taken once into a ref and added on a timer, so React's development double-mount
+  // (which runs the unmount cleanup that revokes preview URLs) neither loses nor breaks them.
+  const [autoRead, setAutoRead] = useState(false);
+  const handed = useRef<File[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (handed.current === undefined) handed.current = takeScanFiles(plant.id);
+    const files = handed.current;
+    if (!files?.length) return;
+    const t = setTimeout(() => {
+      handed.current = null;
+      addFiles(files);
+      setAutoRead(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [plant.id, addFiles]);
+  useEffect(() => {
+    if (autoRead && picked.length && stage === "pick") {
+      setAutoRead(false);
+      void read();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRead, picked, stage]);
 
   async function read() {
     if (!picked.length) return;

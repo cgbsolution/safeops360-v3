@@ -146,7 +146,9 @@ export type ScanReview = {
   blockConfidence: Record<string, number>;
   backUnreadable: string[];
   people: Record<"receiver" | "issuer" | "areaIncharge", ReviewPerson>;
-  persons: { name: string; userId: string | null; matchedName: string | null; htFit: boolean; confidence: number }[];
+  persons: { name: string; userId: string | null; matchedName: string | null; htFit: boolean; confidence: number;
+    /** No user has this name; users with a similar one, offered (never linked for the user). */
+    candidates?: { id: string; name: string }[] }[];
   signatures: Record<string, PaperSignature>;
   closure: { items: Record<string, "DONE" | null> };
   handover: HandoverRow[];

@@ -30,6 +30,7 @@ import { SignatureField } from "@/components/ui/signature-pad";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { UserPicker } from "@/components/ui/user-picker";
+import { SimilarNames } from "@/components/ptw/similar-names";
 import { cn } from "@/lib/utils";
 import {
   LOW_CONFIDENCE,
@@ -611,7 +612,18 @@ function PersonsSection({ def, plantId, persons, heightPass, issues, review, tou
                   <TableCell className="text-xs text-slate-600">
                     {p.userId ? (
                       <span className="flex items-center gap-1"><CheckCircle2 size={12} className="text-emerald-600" /> Linked</span>
-                    ) : "Contract worker / no account"}
+                    ) : (
+                      <div className="space-y-1">
+                        <div>Contract worker / no account</div>
+                        {(review?.persons.find((r) => r.name === p.name)?.candidates ?? []).map((c) => (
+                          <Button key={c.id} type="button" size="sm" variant="outline" className="h-6 px-2 text-[11px]"
+                            title="A user with a similar name. Link only if it is the same person."
+                            onClick={() => setRow(i, { userId: c.id })}>
+                            Link to {c.name}?
+                          </Button>
+                        ))}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-center">
                     <Checkbox checked={p.htFit} aria-label={`Ht fit: ${p.name}`} onChange={(e) => setRow(i, { htFit: e.target.checked })} />
@@ -727,13 +739,16 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
           const f: ReviewField | undefined = read ? {
             value: read.userId, text: read.text, confidence: read.score,
             status: read.status === "ok" ? "ok" : read.status === "blank" ? "blank" : "unresolved",
-            note: read.status === "ok" ? `Matched to ${read.name}` : read.candidates.length
-              ? `Close matches: ${read.candidates.map((c) => c.name).join(", ")}` : read.reason,
+            note: read.status === "ok" ? `Matched to ${read.name}`
+              : read.status === "unresolved" ? `No exact match for this name (${read.reason ?? "pick the user"}).` : read.reason,
           } : undefined;
           return (
             <Flagged key={p.key} f={f} label={p.label}>
               <UserPicker value={p.value} onChange={(id) => set(`person.${p.key}`, p.patch(id))}
                 filter={p.key === "receiver" ? { plantId } : { plantId, permission: "PTW.APPROVE" }} placeholder="Pick the user" />
+              {read && read.status === "unresolved" && !p.value && (
+                <SimilarNames items={read.candidates} onPick={(id) => set(`person.${p.key}`, p.patch(id))} />
+              )}
             </Flagged>
           );
         })}
