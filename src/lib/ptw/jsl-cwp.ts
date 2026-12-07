@@ -115,9 +115,78 @@ export type PermitFormView =
       gasVerdicts: GasVerdict[];
       applicableBlocks: string[];
       scanWarnings: string[] | null;
+      /** A paper permit closed by scanning the closed paper: who closed it, when. */
+      closedFromPaper?: { by: string; byName: string; at: string; paperSerialNo: string | null; edited: string[] } | null;
+      /** A paper permit that is still open: it is closed by scanning the closed paper. */
+      paperClosable?: boolean;
       createdAt: string | null;
       definition: JslDefinition | null;
     };
+
+// ── close a paper permit from the closed paper (POST /api/ptw/{id}/form/closure-scan) ──
+export type ClosureCheckRow = { key: string; label: string; ok: boolean; kind: "signature" | "item"; answer?: string | null };
+export type ClosureScan = {
+  ok: true;
+  paperSerialNo: string | null;
+  permitSerialNo: string | null;
+  signatures: Record<string, PaperSignature & { fromPermit: boolean }>;
+  closureItems: Record<string, "DONE" | "NA" | null>;
+  check: { rows: ClosureCheckRow[]; missing: string[]; outcome: "COMPLETED" | "PARTIALLY_COMPLETED"; complete: boolean };
+  hasLoto: boolean;
+  warnings: string[];
+  source: { kind: "pdf" | "images"; files: number };
+};
+export type ClosureScanResponse = ClosureScan | { ok: false; reason: string; message: string };
+export type ClosureSig = { signed: boolean; at: string | null; writtenName: string | null; fromPermit: boolean };
+export type ClosureTick = "DONE" | "NA" | null;
+
+export const DECLARATION_KEYS = [
+  { key: "receiver", label: "Permit Receiver (Executor)" },
+  { key: "issuer", label: "Permit Issuer" },
+  { key: "areaIncharge", label: "Area In-charge" },
+] as const;
+export const CLOSURE_SIGNATURE_KEYS = [
+  { key: "closureReceiver", label: "Permit Receiver (Executor)" },
+  { key: "closureIssuer", label: "Permit Issuer" },
+  { key: "closureAreaIncharge", label: "Area In-charge" },
+] as const;
+
+// Same items as jsl_cwp.CLOSURE_ITEMS on the server, for when the permit's definition is not loaded.
+export const CLOSURE_ITEMS_FALLBACK: ClosureItemDef[] = [
+  { code: "JOB_COMPLETED", text: "Job completed" },
+  { code: "TOOLS_REMOVED", text: "Tools & material removed" },
+  { code: "HOUSEKEEPING", text: "Housekeeping done" },
+  { code: "PERSONS_WITHDRAWN", text: "Persons withdrawn" },
+  { code: "GUARDS_REINSTATED", text: "Guards reinstated", naAllowed: true },
+  { code: "LOTO_REMOVED", text: "LOTO removed / re-energised by authorised person", naAllowed: true },
+  { code: "FINAL_INSPECTION", text: "Final inspection done / area safe" },
+];
+
+/** The paper numbers match, ignoring case, outer spaces and leading zeros: '0458' = '458'.
+ *  Same rule as service._serial_key on the server. */
+export function sameSerial(a: string | null | undefined, b: string | null | undefined): boolean {
+  const key = (v: string | null | undefined) => {
+    const t = String(v ?? "").trim().toLowerCase();
+    return t ? t.replace(/^0+/, "") || "0" : null;
+  };
+  const ka = key(a);
+  return ka !== null && ka === key(b);
+}
+
+/** What is still missing on the closed paper. Mirrors jsl_cwp.paper_closure_check on the
+ *  server, which decides; this only keeps the button honest while the person checks. */
+export function closureMissing(sigs: Record<string, { signed?: boolean } | undefined>, ticks: Record<string, ClosureTick | undefined>, items: ClosureItemDef[], hasLoto: boolean): string[] {
+  const missing: string[] = [];
+  for (const s of DECLARATION_KEYS) if (!sigs[s.key]?.signed) missing.push(`Declaration: ${s.label} signature`);
+  for (const s of CLOSURE_SIGNATURE_KEYS) if (!sigs[s.key]?.signed) missing.push(`Closure: ${s.label} signature`);
+  for (const c of items) {
+    const a = ticks[c.code] ?? null;
+    if (a === "DONE") continue;
+    if (a === "NA" && c.naAllowed && (c.code !== "LOTO_REMOVED" || !hasLoto)) continue;
+    missing.push(a === "NA" ? `${c.text} (cannot be NA${c.code === "LOTO_REMOVED" ? " when the permit has isolations" : ""})` : `${c.text} not ticked`);
+  }
+  return missing;
+}
 
 // ── scan review (POST /api/ptw/formats/jsl/scan) ─────────────────────────────
 export type ReviewStatus = "ok" | "low" | "unreadable" | "unresolved" | "blank";
@@ -177,25 +246,18 @@ export const SIGNATURE_KEYS = [
 export const STAGE_LABEL: Record<PaperStage, string> = {
   ISSUER: "Waiting for the Issuer to approve in the tool",
   AREA_INCHARGE: "Waiting for the Area In-charge to approve in the tool",
-  ACTIVE: "Active (issued on paper)",
+  ACTIVE: "Active (issued on paper). Close it later by scanning the closed paper",
   WORK_COMPLETED: "Work completed (closure signed by the receiver on paper)",
   HANDBACK: "Handed back (closure signed by receiver and issuer on paper)",
   CLOSED: "Closed on paper",
 };
 
-/** Same mapping as jsl_cwp.paper_stage on the server (which decides; this only previews). */
+/** Same rule as jsl_cwp.paper_stage on the server (which decides; this only previews). A paper
+ *  permit is run on paper and never goes through the approval steps in the tool: it starts
+ *  Closed when the closure is fully signed, else Active (issued on paper). */
 export function paperStage(sig: Record<string, { signed?: boolean } | undefined>): PaperStage {
   const s = (k: string) => Boolean(sig[k]?.signed);
-  const closure = [s("closureReceiver"), s("closureIssuer"), s("closureAreaIncharge")];
-  if (closure.some(Boolean)) {
-    if (closure.every(Boolean)) return "CLOSED";
-    if (closure[0] && closure[1]) return "HANDBACK";
-    if (closure[0]) return "WORK_COMPLETED";
-    return "ACTIVE";
-  }
-  if (s("issuer") && s("areaIncharge")) return "ACTIVE";
-  if (s("issuer")) return "AREA_INCHARGE";
-  return "ISSUER";
+  return s("closureReceiver") && s("closureIssuer") && s("closureAreaIncharge") ? "CLOSED" : "ACTIVE";
 }
 
 export function emptyRecord(): JslRecord {

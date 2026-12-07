@@ -23,6 +23,8 @@ export type CcPermit = {
   simopsWith: string[];
   flags: string[];
   worstSeverity: Severity | null;
+  /** Digitised from a paper permit: run on paper and closed by scanning the closed paper. */
+  onPaper?: boolean;
 };
 
 export type CcArea = {

@@ -45,6 +45,8 @@ import { CheckCircle2, XCircle, Clock, FileText, Hammer, AlertTriangle, PlayCirc
 import { TaskHandoverPanel } from "@/components/workflow/task-handover-panel";
 import { backendFetch } from "@/lib/backend/fetch";
 import { JslRecordPanel } from "@/components/ptw/jsl/jsl-record-panel";
+import { PaperClosurePanel } from "@/components/ptw/jsl/paper-closure-panel";
+import { PaperProgressCard } from "@/components/ptw/jsl/paper-progress-card";
 import type { PermitFormView } from "@/lib/ptw/jsl-cwp";
 
 export const dynamic = "force-dynamic";
@@ -128,6 +130,10 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
   const formView = await backendFetch<PermitFormView>(`/api/ptw/${encodeURIComponent(p.id)}/form`)
     .catch(() => ({ format: null }) as PermitFormView);
   const jsl = formView.format && formView.definition ? formView : null;
+  // A JSL permit digitised from paper is run on paper: nothing is approved in the tool, and
+  // it is closed by scanning the closed paper. The approval stepper and action panels give
+  // way to the paper progress card and the close-from-paper panel.
+  const paper = jsl?.source === "PAPER_SCAN" ? jsl : null;
   const liveFlra = p.flras.find((f) => f.status === "IN_PROGRESS" || f.status === "COMPLETED") ?? null;
   const supersededFlras = p.flras.filter((f) => f.status === "SUPERSEDED");
 
@@ -147,7 +153,9 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
   // Include OVERDUE/ESCALATED so an assignee can still act once a task
   // slips past its due date (mirrors the near-miss page).
   const OPEN_TASK_STATUSES = ["PENDING", "OVERDUE", "ESCALATED"];
-  const myTask = instance?.pendingTasks.find((t) => t.assignedToId === userId && OPEN_TASK_STATUSES.includes(t.status));
+  // A paper permit has no task to act on here (one digitised before 2026-12-07 may still
+  // hold an old approval task: it is closed from the paper, which closes that task).
+  const myTask = paper ? undefined : instance?.pendingTasks.find((t) => t.assignedToId === userId && OPEN_TASK_STATUSES.includes(t.status));
   const isInitiator = !!instance && instance.initiatedById === userId;
   const showResubmit = !!instance && instance.status === "REJECTED" && isInitiator;
   const lastRejection = instance?.history
@@ -251,7 +259,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               >
                 {/* Closed-loop states live on the permit, not the workflow instance;
                     while approvals run, say whose step it is ("In Progress" said nothing). */}
-                {["ACTIVE", "SUSPENDED", "EXPIRED", "ISSUED", "APPROVED", "WORK_COMPLETED", "HANDBACK_INSPECTION", "CANCELLED", "CLOSED"].includes(p.status)
+                {paper || ["ACTIVE", "SUSPENDED", "EXPIRED", "ISSUED", "APPROVED", "WORK_COMPLETED", "HANDBACK_INSPECTION", "CANCELLED", "CLOSED"].includes(p.status)
                   ? humanize(p.status)
                   : instance.status === "IN_PROGRESS" && instance.currentStepName
                     ? `Awaiting ${instance.currentStepName}`
@@ -291,8 +299,22 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
         </PanelBoundary>
       </div>
 
+      {paper && (
+        <div className="mb-4">
+          <PaperProgressCard
+            status={p.status}
+            paperSerialNo={paper.paperSerialNo}
+            digitisedBy={paper.digitisedBy}
+            digitisedAt={paper.createdAt}
+            closedFromPaper={paper.closedFromPaper}
+            closedAt={p.closedAt ? new Date(p.closedAt).toISOString() : null}
+            outcome={(p as any).outcome ?? null}
+            cancelledAt={(p as any).cancelledAt ? new Date((p as any).cancelledAt).toISOString() : null}
+          />
+        </div>
+      )}
       {/* Workflow tracker */}
-      {instance && (
+      {instance && !paper && (
         <div className="mb-4">
           <WorkflowTracker
             steps={instance.definition.steps.map((s) => ({
@@ -336,13 +358,23 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
         <div className="lg:col-span-2 space-y-4">
           {/* The JSL Common Work Permit itself — what the issuer and area
               in-charge read before they sign. */}
+          {paper?.paperClosable && updateHere && (
+            <PanelBoundary label="Close from the paper">
+              <PaperClosurePanel
+                permitId={p.id}
+                permitNumber={p.number}
+                serialNo={paper.paperSerialNo}
+                items={paper.definition?.closureItems}
+              />
+            </PanelBoundary>
+          )}
           {jsl && (
             <PanelBoundary label="JSL work permit">
               <JslRecordPanel
                 permitId={p.id}
                 status={p.status}
                 view={jsl}
-                canAddGasTest={canVerifyRoles || [p.receiverId, p.issuerId, jsl.people.areaIncharge.id].includes(userId)}
+                canAddGasTest={!paper && (canVerifyRoles || [p.receiverId, p.issuerId, jsl.people.areaIncharge.id].includes(userId))}
               />
             </PanelBoundary>
           )}
@@ -383,7 +415,9 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               carry (fire watch, co-sign, gas monitor…). Hidden when none apply. */}
           <ImpairmentControlsPanel permitId={p.id} />
 
-          {/* Suspend / Resume banner — appears on ACTIVE or SUSPENDED permits */}
+          {/* Suspend / Resume banner — appears on ACTIVE or SUSPENDED permits.
+              Not for a paper permit: it is suspended, extended and tested on paper. */}
+          {!paper && (
           <SuspendResumePanel
             permitId={p.id}
             status={p.status}
@@ -391,8 +425,10 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             suspendedReason={p.suspendedReason}
             canAct={canSuspendResume}
           />
+          )}
 
           {/* Active-phase operations: validity countdown, gas test, extensions, crew change */}
+          {!paper && (
           <ActiveOperationsPanel
             permitId={p.id}
             plantId={p.plantId}
@@ -422,6 +458,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             canRequestExtension={jsl ? canSuspendResume || userId === p.receiverId : undefined}
             jslExtension={jsl ? { maxHours: jsl.definition!.extensionMaxHours, heading: "Allowed only if the workers are the same" } : null}
           />
+          )}
 
           {/* Approvals + Isolations summary cards */}
           <ApprovalsCard
@@ -452,7 +489,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
           {/* Closed-loop: lock-out verification with field evidence — the
               activation gate blocks until every isolation is verified.
               (Previously nothing could set isolationVerifiedAt at all.) */}
-          {["APPROVED", "ISSUED", "SUBMITTED", "ACTIVE", "SUSPENDED"].includes(p.status) && (
+          {!paper && ["APPROVED", "ISSUED", "SUBMITTED", "ACTIVE", "SUSPENDED"].includes(p.status) && (
             <IsolationVerifyPanel
               permitId={p.id}
               isolations={p.isolations.map((i) => ({
@@ -568,7 +605,8 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             }))}
           />
 
-          {/* Work Completed → Handback Inspection → Closure */}
+          {/* Work Completed → Handback Inspection → Closure (a paper permit closes from the paper) */}
+          {!paper && (
           <ClosurePanel
             permitId={p.id}
             status={p.status}
@@ -593,6 +631,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               receiverItems: jsl.record.closure?.receiverItems ?? null,
             } : null}
           />
+          )}
 
           {/* Resubmit panel for rejected workflows where viewer is the originator */}
           {showResubmit && instance && (
@@ -675,7 +714,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
           )}
 
           {/* Not my task: show who the record is waiting on; HSE Manager / Admin can take over or reassign. */}
-          {instance && !myTask && (
+          {instance && !myTask && !paper && (
             <TaskHandoverPanel
               plantId={p.plantId}
               tasks={(instance.pendingTasks as any[])

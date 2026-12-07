@@ -4,24 +4,28 @@
 // the cases below are the backend's tests/test_ptw_jsl_cwp.py::test_paper_stage.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applicableBlocks, gasApplies, hoursBetween, issuesBySection, num, paperStage, plantTimeText, toLocalInput } from "./jsl-cwp";
+import {
+  CLOSURE_ITEMS_FALLBACK, applicableBlocks, closureMissing, gasApplies, hoursBetween, issuesBySection, num, paperStage,
+  plantTimeText, sameSerial, toLocalInput,
+} from "./jsl-cwp";
 
 const sig = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, { signed: true }]));
 
 test("paperStage mirrors the server mapping", () => {
+  // A paper permit is run on paper: Active (issued on paper) until the closure is fully signed.
   const cases: [string[], string][] = [
-    [[], "ISSUER"],
-    [["receiver"], "ISSUER"],
-    [["receiver", "issuer"], "AREA_INCHARGE"],
+    [[], "ACTIVE"],
+    [["receiver"], "ACTIVE"],
+    [["receiver", "issuer"], "ACTIVE"],
     [["receiver", "issuer", "areaIncharge"], "ACTIVE"],
-    [["receiver", "issuer", "areaIncharge", "closureReceiver"], "WORK_COMPLETED"],
-    [["receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer"], "HANDBACK"],
+    [["receiver", "issuer", "areaIncharge", "closureReceiver"], "ACTIVE"],
+    [["receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer"], "ACTIVE"],
     [["receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer", "closureAreaIncharge"], "CLOSED"],
-    [["receiver", "issuer", "areaIncharge", "closureIssuer"], "ACTIVE"],
-    [["areaIncharge"], "ISSUER"],
+    [["closureReceiver", "closureIssuer", "closureAreaIncharge"], "CLOSED"],
+    [["areaIncharge"], "ACTIVE"],
   ];
   for (const [keys, want] of cases) assert.equal(paperStage(sig(...keys)), want, keys.join(","));
-  assert.equal(paperStage({ issuer: { signed: false }, areaIncharge: { signed: true } }), "ISSUER");
+  assert.equal(paperStage({ closureReceiver: { signed: true }, closureIssuer: { signed: false }, closureAreaIncharge: { signed: true } }), "ACTIVE");
 });
 
 const def = {
@@ -80,4 +84,39 @@ test("plantTimeText: a zone-less time is plant time, an instant is shown on the 
   assert.match(plantTimeText("2026-12-06T04:14"), /06 Dec 2026, 0?4:14\s?am/i);
   assert.equal(plantTimeText(null), "—");
   assert.equal(plantTimeText("not a date"), "not a date");
+});
+
+// closureMissing mirrors jsl_cwp.paper_closure_check on the server
+// (tests/test_ptw_jsl_cwp.py::test_paper_closure_check_needs_every_signature_and_tick).
+const ALL_SIGS = sig("receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer", "closureAreaIncharge");
+const allDone = () => Object.fromEntries(CLOSURE_ITEMS_FALLBACK.map((c) => [c.code, "DONE" as const]));
+
+test("closureMissing: a fully signed and ticked paper closes", () => {
+  assert.deepEqual(closureMissing(ALL_SIGS, allDone(), CLOSURE_ITEMS_FALLBACK, true), []);
+});
+
+test("closureMissing: every missing signature and tick is named", () => {
+  const { closureIssuer: _drop, ...sigs } = ALL_SIGS;
+  const ticks = { ...allDone(), HOUSEKEEPING: null };
+  assert.deepEqual(closureMissing(sigs, ticks, CLOSURE_ITEMS_FALLBACK, false), [
+    "Closure: Permit Issuer signature", "Housekeeping done not ticked",
+  ]);
+});
+
+test("closureMissing: NA only where the paper allows it, LOTO not when there are isolations", () => {
+  const na = { ...allDone(), GUARDS_REINSTATED: "NA" as const, LOTO_REMOVED: "NA" as const };
+  assert.deepEqual(closureMissing(ALL_SIGS, na, CLOSURE_ITEMS_FALLBACK, false), []);
+  assert.deepEqual(closureMissing(ALL_SIGS, na, CLOSURE_ITEMS_FALLBACK, true),
+    ["LOTO removed / re-energised by authorised person (cannot be NA when the permit has isolations)"]);
+  assert.deepEqual(closureMissing(ALL_SIGS, { ...allDone(), HOUSEKEEPING: "NA" }, CLOSURE_ITEMS_FALLBACK, false),
+    ["Housekeeping done (cannot be NA)"]);
+});
+
+test("sameSerial ignores case, outer spaces and leading zeros, like the server", () => {
+  assert.ok(sameSerial("0458", "458"));
+  assert.ok(sameSerial(" 0458 ", "0458"));
+  assert.ok(sameSerial("a12", "A12"));
+  assert.ok(!sameSerial("0459", "0458"));
+  assert.ok(!sameSerial("", "0458"));
+  assert.ok(!sameSerial(null, null));
 });

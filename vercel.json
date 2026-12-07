@@ -11,6 +11,9 @@
     "src/app/api/ptw/formats/jsl/scan/route.ts": {
       "maxDuration": 120
     },
+    "src/app/api/ptw/*/form/closure-scan/route.ts": {
+      "maxDuration": 120
+    },
     "src/app/api/**/*.ts": {
       "maxDuration": 30
     }

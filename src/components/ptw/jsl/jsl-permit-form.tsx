@@ -800,11 +800,6 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
       <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
         <span className="font-medium">The digital permit will start as:</span> {STAGE_LABEL[stage]}
       </div>
-      {stage === "ISSUER" && (
-        <p className="text-xs text-slate-600">
-          Not signed by the issuer yet, so it goes to the issuer in the tool. The form must be complete, as for a permit raised in the tool.
-        </p>
-      )}
     </Section>
   );
 }

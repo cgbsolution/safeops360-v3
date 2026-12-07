@@ -28,9 +28,11 @@ const TERMINAL = ["CLOSED", "CANCELLED", "REJECTED"];
 
 type ScanFile = { id: string; fileName: string; mimeType: string };
 
-/** The scanned paper the permit was digitised from (attachments of category SOURCE_SCAN). */
-function PaperOriginal({ permitId }: { permitId: string }) {
+/** The scanned paper the permit was digitised from (attachments of category SOURCE_SCAN), and
+ *  the closed paper it was closed from (CLOSURE_SCAN). */
+function PaperOriginal({ permitId, closed }: { permitId: string; closed: boolean }) {
   const [files, setFiles] = useState<ScanFile[] | null>(null);
+  const [closure, setClosure] = useState<ScanFile[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   useEffect(() => {
@@ -39,12 +41,16 @@ function PaperOriginal({ permitId }: { permitId: string }) {
       .then(async (r) => {
         if (!r.ok) throw new Error(await readApiError(r, "The scanned paper could not be listed"));
         const j = await r.json();
-        const scans = ((j.items ?? []) as (ScanFile & { category: string })[]).filter((a) => a.category === "SOURCE_SCAN");
-        if (!off) setFiles(scans.reverse()); // listed newest first; pages were uploaded in order
+        const all = (j.items ?? []) as (ScanFile & { category: string })[];
+        if (off) return;
+        // listed newest first; pages were uploaded in order
+        setFiles(all.filter((a) => a.category === "SOURCE_SCAN").reverse());
+        setClosure(all.filter((a) => a.category === "CLOSURE_SCAN").reverse());
       })
       .catch((e: Error) => { if (!off) setError(e.message); });
     return () => { off = true; };
-  }, [permitId]);
+    // Listed again once the permit is closed from the paper, so the closed paper shows.
+  }, [permitId, closed]);
 
   async function openFile(id: string) {
     // Open the tab now (inside the click) so a popup blocker lets it through.
@@ -66,17 +72,23 @@ function PaperOriginal({ permitId }: { permitId: string }) {
   }
 
   if (files === null && !error) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
-      <span className="text-xs font-medium text-slate-600">Original paper permit:</span>
-      {files && files.length === 0 && <span className="text-xs text-slate-500">no scan is attached to this permit.</span>}
-      {files?.map((f, i) => (
+  const row = (label: string, list: ScanFile[], none: string) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-medium text-slate-600">{label}:</span>
+      {list.length === 0 && <span className="text-xs text-slate-500">{none}</span>}
+      {list.map((f, i) => (
         <Button key={f.id} type="button" size="sm" variant="outline" className="h-7" disabled={opening === f.id}
           onClick={() => openFile(f.id)} title={f.fileName}>
           {opening === f.id ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
-          {f.mimeType === "application/pdf" ? "PDF" : files.length === 1 ? "Scan" : `Page ${i + 1}`}
+          {f.mimeType === "application/pdf" ? "PDF" : list.length === 1 ? "Scan" : `Page ${i + 1}`}
         </Button>
       ))}
+    </div>
+  );
+  return (
+    <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+      {files && row("Original paper permit", files, "no scan is attached to this permit.")}
+      {(closed || closure.length > 0) && row("Closed paper permit", closure, "no scan of the closed paper is attached.")}
       {error && <span className="text-xs text-amber-800">{error}</span>}
     </div>
   );
@@ -112,7 +124,7 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        {view.source === "PAPER_SCAN" && <PaperOriginal permitId={permitId} />}
+        {view.source === "PAPER_SCAN" && <PaperOriginal permitId={permitId} closed={!!view.closedFromPaper} />}
         <div>
           <div className="text-xs font-medium text-slate-500">Type of work</div>
           <div className="text-slate-800">

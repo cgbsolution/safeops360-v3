@@ -5,8 +5,10 @@
 //     the Issuer, then the Area In-charge (POST /api/ptw/formats/jsl/permits).
 //   • Digitise a paper permit — photograph the filled-in paper permit, have it
 //     read, check it beside the photos, and create the same digital permit
-//     (POST /api/ptw/formats/jsl/scan → /import). Its status mirrors what is
-//     signed on the paper; the photos are attached as the original.
+//     (POST /api/ptw/formats/jsl/scan → /import). A paper permit is run on paper:
+//     it starts Active (issued on paper), or Closed when the closure is fully
+//     signed, and is closed later by scanning the closed paper on the permit page.
+//     The photos are attached as the original.
 // Without the AI reading service the paper can still be typed in by hand.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { uploadPermitPhoto } from "@/components/ptw/evidence-capture";
-import { ACCEPT, MAX_FILES, PermitCameraDialog, encodeForScan, type ScanEncodeLadder } from "@/components/ptw/scan-permit-dialog";
+import { ACCEPT, JSL_SCAN_LADDER, MAX_FILES, PermitCameraDialog, encodeForScan } from "@/components/ptw/scan-permit-dialog";
 import { readApiError } from "@/lib/client-errors";
 import { takeScanFiles } from "@/lib/ptw/scan-handoff";
 import { cn } from "@/lib/utils";
@@ -258,11 +260,6 @@ function SubmitBar({ issues, checking, verified, error, children }: {
   );
 }
 
-// The server cuts each page into overlapping strips so handwriting reaches the AI large
-// enough to read (dates, HIRA and lock numbers). That needs a bigger photo than the generic
-// scan sends; it steps down when four photos would pass the upload cap.
-const JSL_SCAN_LADDER: ScanEncodeLadder = [[2400, 0.82], [1800, 0.82], [1400, 0.72], [1100, 0.65]];
-
 // ── digitise a paper permit ──────────────────────────────────────────────────
 function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: boolean; plant: Option; areas: Option[] }) {
   const router = useRouter();
@@ -424,7 +421,7 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
           <CardTitle className="flex items-center gap-2 text-base"><ScanLine size={18} /> Scan the filled-in paper permit</CardTitle>
           <CardDescription>
             Photograph the front and the back side (up to {MAX_FILES} photos) or upload a PDF. You check everything that was read
-            before the digital permit is created. Its status follows the signatures on the paper.
+            before the digital permit is created. It is run on paper, so nothing is approved in the tool: you close it later by scanning the closed paper.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -491,9 +488,9 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
   const stageNow = paperStage(draft.signatures);
   const peopleMissing = !draft.receiverId || !draft.issuerId || !draft.areaInchargeId;
   const serverIssues = check?.issues ?? [];
-  // Unsigned by the issuer: it goes to them in the tool, so the form must be complete.
-  const issues: Issue[] = stageNow === "ISSUER" ? [...serverIssues]
-    : serverIssues.map((i) => (i.blocking ? i : { ...i, severity: "warning" as const }));
+  // Nothing is approved in the tool for a paper permit, so a gap on the form is a warning
+  // (what the paper says is recorded as it is); only a blocking issue stops it.
+  const issues: Issue[] = serverIssues.map((i) => (i.blocking ? i : { ...i, severity: "warning" as const }));
   if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
   const blocking = issues.some((i) => i.severity === "error");

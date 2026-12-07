@@ -87,6 +87,10 @@ async function shrinkImage(file: File, edge: number, quality: number): Promise<B
 
 /** Long edge and JPEG quality to try, largest first; the first set that fits MAX_PAYLOAD_B64 is sent. */
 export type ScanEncodeLadder = readonly (readonly [number, number])[];
+// The JSL reader cuts each page into overlapping strips so handwriting reaches the AI large
+// enough to read (dates, HIRA and lock numbers). That needs a bigger photo than the generic
+// scan sends; it steps down when four photos would pass the upload cap.
+export const JSL_SCAN_LADDER: ScanEncodeLadder = [[2400, 0.82], [1800, 0.82], [1400, 0.72], [1100, 0.65]];
 const DEFAULT_LADDER: ScanEncodeLadder = [[1800, 0.82], [1400, 0.72], [1100, 0.65]];
 
 export async function encodeForScan(
