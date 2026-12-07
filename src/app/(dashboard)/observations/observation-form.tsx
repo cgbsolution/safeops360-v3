@@ -61,15 +61,17 @@ type LocalPhoto = {
   error?: string;
 };
 
-export function ObservationForm({ plants }: { plants: Plant[] }) {
+export function ObservationForm({ plants, defaultPlantId }: { plants: Plant[]; defaultPlantId?: string }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [submitStage, setSubmitStage] = useState<"" | "creating" | "uploading">("");
-  const [plantId, setPlantId] = useState(plants[0]?.id ?? "");
+  // Opens on the active plant (the page resolves it), not the alphabetically first one.
+  const initialPlant = plants.find((p) => p.id === defaultPlantId) ?? plants[0];
+  const [plantId, setPlantId] = useState(initialPlant?.id ?? "");
   // Controlled because the area's hazard tier can lift the suggested severity a
   // rung — a suggestion computed without the area would be wrong on a
   // HighHazard area, and silently so.
-  const [areaId, setAreaId] = useState(plants[0]?.areas[0]?.id ?? "");
+  const [areaId, setAreaId] = useState(initialPlant?.areas[0]?.id ?? "");
   const [severity, setSeverity] = useState("MEDIUM");
   const [severityReason, setSeverityReason] = useState("");
   // Observation type drives the whole taxonomy — controlled so the STOP
@@ -192,6 +194,8 @@ export function ObservationForm({ plants }: { plants: Plant[] }) {
   const snapshotRef = useRef<() => Record<string, unknown>>(() => ({}));
   snapshotRef.current = () => ({
     plantId,
+    plantName: selectedPlant?.name ?? null,
+    plants: plants.map((p) => ({ plantId: p.id, name: p.name })),
     areaId,
     areaName: selectedPlant?.areas.find((a) => a.id === areaId)?.name ?? null,
     type,
@@ -215,7 +219,16 @@ export function ObservationForm({ plants }: { plants: Plant[] }) {
     const has = (k: string) => Object.prototype.hasOwnProperty.call(p, k);
     const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
     if (has("type") && str("type")) setType(str("type"));
-    if (has("areaId") && selectedPlant?.areas.some((a) => a.id === p.areaId)) setAreaId(str("areaId"));
+    // A new plant brings its own areas: the copilot's area if it is one of them,
+    // else the first one (as when the user picks the plant).
+    const nextPlant = has("plantId") ? plants.find((pl) => pl.id === str("plantId")) : undefined;
+    if (nextPlant) {
+      setPlantId(nextPlant.id);
+      const area = nextPlant.areas.find((a) => a.id === p.areaId) ?? nextPlant.areas[0];
+      setAreaId(area?.id ?? "");
+    } else if (has("areaId") && selectedPlant?.areas.some((a) => a.id === p.areaId)) {
+      setAreaId(str("areaId"));
+    }
     const nextTax = has("categoryCode")
       ? { categoryCode: str("categoryCode"), subCategoryCode: str("subCategoryCode") }
       : taxonomy;
@@ -224,7 +237,7 @@ export function ObservationForm({ plants }: { plants: Plant[] }) {
       const reason = has("severityReason") ? str("severityReason") : "";
       setSeverity(str("severity"));
       setSeverityReason(reason);
-      const reclassified = has("type") || has("categoryCode") || has("areaId");
+      const reclassified = has("type") || has("categoryCode") || has("areaId") || has("plantId");
       pendingSeverity.current = reclassified
         ? { severity: str("severity"), reason, cat: nextTax.categoryCode, sub: nextTax.subCategoryCode }
         : null;
@@ -678,17 +691,6 @@ export function ObservationForm({ plants }: { plants: Plant[] }) {
                   </li>
                 ))}
               </ul>
-              {uploadFailures.some((f) => f.error.toLowerCase().includes("storage")) && (
-                <div className="text-[11px] text-amber-700 bg-amber-100 border border-amber-200 rounded px-2 py-1.5 ml-6">
-                  <strong>Admin note:</strong> Supabase Storage isn't configured on the server. Set
-                  <code className="font-mono mx-1 bg-white/70 px-1 rounded">SUPABASE_URL</code> and the
-                  <code className="font-mono mx-1 bg-white/70 px-1 rounded">SUPABASE_SERVICE_ROLE_KEY</code>
-                  (the <em>secret</em> key — NOT the publishable/anon key)
-                  in <code className="font-mono bg-white/70 px-1 rounded">.env</code>, create a private bucket named
-                  <code className="font-mono mx-1 bg-white/70 px-1 rounded">incident-attachments</code>
-                  (or whatever <code className="font-mono bg-white/70 px-1 rounded">SUPABASE_INCIDENT_BUCKET</code> is set to), then restart the backend.
-                </div>
-              )}
               <div className="flex gap-2 pt-1">
                 <Button type="button" size="sm" onClick={viewCreatedRecord}>
                   View record →
