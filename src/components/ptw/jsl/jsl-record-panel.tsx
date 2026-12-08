@@ -119,7 +119,7 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
           {view.paperSerialNo && <Badge className="border-slate-200 bg-white text-[10px] text-slate-700">Paper no. {view.paperSerialNo}</Badge>}
         </CardTitle>
         <CardDescription className="text-xs">
-          {def.header.organisation} · Unit {r.unit ?? "—"} · Shift {r.shift ?? "—"}
+          {def.header.organisation}{def.units.length > 0 ? ` · Unit ${r.unit ?? "—"}` : ""} · Shift {r.shift ?? "—"}
           {view.digitisedBy ? ` · digitised by ${view.digitisedBy}` : ""}
         </CardDescription>
       </CardHeader>

@@ -130,11 +130,14 @@ export function JslPermitForm({
         <CardContent className="space-y-3 pt-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{def.header.organisation} · {def.header.plantLine}</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                {[def.header.organisation, def.header.plantLine].filter(Boolean).join(" · ")}
+              </div>
               <div className="text-lg font-semibold text-slate-900">{def.header.title}</div>
               <div className="text-xs text-slate-500">{def.header.copies}</div>
             </div>
-            <div className="space-y-1">
+            {/* HRD / CRD are Jindal Hisar's units; other plants have none to tick. */}
+            {def.units.length > 0 && <div className="space-y-1">
               <Label className="text-xs">Unit</Label>
               <Flagged f={flag("unit")}>
                 <RadioGroup
@@ -148,7 +151,7 @@ export function JslPermitForm({
                   ))}
                 </RadioGroup>
               </Flagged>
-            </div>
+            </div>}
           </div>
           {mode === "paper" && (
             <div className="max-w-xs">
@@ -870,9 +873,11 @@ export function EmergencyNote({ def }: { def: JslDefinition }) {
       <AlertTriangle size={16} className="mt-0.5 shrink-0" />
       <div>
         <div>{def.emergencyNote}</div>
-        <div className="mt-0.5 text-xs">
-          {def.emergencyContacts.map((c) => `${c.unit}: ${c.numbers.join(" / ")}`).join(" · ")}
-        </div>
+        {def.emergencyContacts.length > 0 && (
+          <div className="mt-0.5 text-xs">
+            {def.emergencyContacts.map((c) => `${c.unit}: ${c.numbers.join(" / ")}`).join(" · ")}
+          </div>
+        )}
       </div>
     </div>
   );
