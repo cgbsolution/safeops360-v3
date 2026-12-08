@@ -498,6 +498,8 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
   const closedMsg = closedPaperMessage(draft.signatures);
   if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
+  // The serial no. is what stops the same paper being registered twice (the server refuses a blank one too).
+  if (!draft.paperSerialNo.trim()) issues.unshift({ section: "workType", message: "Enter the PTW serial no. printed on the paper. It is how the system stops the same paper permit being registered twice.", severity: "error" });
   if (closedMsg) issues.unshift({ section: "declaration", message: closedMsg, severity: "error" });
   const blocking = issues.some((i) => i.severity === "error");
 
