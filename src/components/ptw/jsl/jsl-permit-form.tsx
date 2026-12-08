@@ -800,9 +800,15 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
           })()}
         </TableBody>
       </Table>
-      <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
-        <span className="font-medium">The digital permit will start as:</span> {STAGE_LABEL[stage]}
-      </div>
+      {stage === "CLOSED" ? (
+        <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <span className="font-medium">Cannot be raised:</span> the closure is signed or dated on the paper, so the job is already finished. Untick and clear the closure boxes only if they were read wrongly.
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
+          <span className="font-medium">The digital permit will start as:</span> {STAGE_LABEL[stage]}
+        </div>
+      )}
     </Section>
   );
 }

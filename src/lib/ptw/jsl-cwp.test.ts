@@ -5,27 +5,41 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLOSURE_ITEMS_FALLBACK, applicableBlocks, closureMissing, gasApplies, hoursBetween, issuesBySection, num, paperStage,
+  CLOSURE_ITEMS_FALLBACK, applicableBlocks, closedPaperMessage, closureMissing, closureOnPaper, gasApplies, hoursBetween, issuesBySection, num, paperStage,
   plantTimeText, sameSerial, toLocalInput,
 } from "./jsl-cwp";
 
 const sig = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, { signed: true }]));
 
 test("paperStage mirrors the server mapping", () => {
-  // A paper permit is run on paper: Active (issued on paper) until the closure is fully signed.
+  // Active (issued on paper) while open; any closure signature or date = closed on paper (refused).
   const cases: [string[], string][] = [
     [[], "ACTIVE"],
     [["receiver"], "ACTIVE"],
     [["receiver", "issuer"], "ACTIVE"],
     [["receiver", "issuer", "areaIncharge"], "ACTIVE"],
-    [["receiver", "issuer", "areaIncharge", "closureReceiver"], "ACTIVE"],
-    [["receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer"], "ACTIVE"],
+    [["receiver", "issuer", "areaIncharge", "closureReceiver"], "CLOSED"],
+    [["receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer"], "CLOSED"],
     [["receiver", "issuer", "areaIncharge", "closureReceiver", "closureIssuer", "closureAreaIncharge"], "CLOSED"],
-    [["closureReceiver", "closureIssuer", "closureAreaIncharge"], "CLOSED"],
-    [["areaIncharge"], "ACTIVE"],
+    [["receiver", "issuer", "areaIncharge", "closureIssuer"], "CLOSED"],
+    [["receiver", "issuer", "areaIncharge", "lotoConfirm", "checklistGasTester"], "ACTIVE"],
   ];
   for (const [keys, want] of cases) assert.equal(paperStage(sig(...keys)), want, keys.join(","));
-  assert.equal(paperStage({ closureReceiver: { signed: true }, closureIssuer: { signed: false }, closureAreaIncharge: { signed: true } }), "ACTIVE");
+});
+
+test("a closed paper is named and refused like on the server", () => {
+  // Permit 0465: closure signed and dated on the paper.
+  const s = { ...sig("receiver", "issuer", "areaIncharge"),
+    closureReceiver: { signed: true, at: "2026-12-08T12:45" }, closureIssuer: { signed: true, at: "2026-12-08T12:50" },
+    closureAreaIncharge: { signed: true, at: "2026-12-08T12:55" } };
+  const msg = closedPaperMessage(s);
+  assert.ok(msg && msg.includes("already closed") && msg.includes("Permit Issuer (2026-12-08 12:50)"));
+  // A date written in a closure box is the closure even with the tick missed.
+  assert.deepEqual(closureOnPaper({ closureAreaIncharge: { signed: false, at: "2026-12-08T13:05" } }), ["Area In-charge (2026-12-08 13:05)"]);
+  // Open papers: nothing, a blank date.
+  assert.equal(closedPaperMessage({}), null);
+  assert.equal(closedPaperMessage({ closureReceiver: { signed: false, at: null } }), null);
+  assert.equal(closedPaperMessage({ closureReceiver: { signed: false, at: "  " } }), null);
 });
 
 const def = {

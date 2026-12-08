@@ -249,15 +249,45 @@ export const STAGE_LABEL: Record<PaperStage, string> = {
   ACTIVE: "Active (issued on paper). Close it later by scanning the closed paper",
   WORK_COMPLETED: "Work completed (closure signed by the receiver on paper)",
   HANDBACK: "Handed back (closure signed by receiver and issuer on paper)",
-  CLOSED: "Closed on paper",
+  CLOSED: "Already closed on paper: cannot be raised as a new permit",
 };
+
+const CLOSURE_BOXES = [
+  ["closureReceiver", "Permit Receiver"], ["closureIssuer", "Permit Issuer"], ["closureAreaIncharge", "Area In-charge"],
+] as const;
+type SigLike = Record<string, { signed?: boolean; at?: string | null } | undefined>;
+
+/** Same rule as jsl_cwp.closure_on_paper on the server: the closure boxes signed or dated on
+ *  the paper, as "Permit Issuer (2026-12-08 12:50)". Any one means the job is finished on
+ *  paper, and such a paper cannot be raised as a new permit (client, 2026-12-08). */
+export function closureOnPaper(sig: SigLike): string[] {
+  const out: string[] = [];
+  for (const [key, label] of CLOSURE_BOXES) {
+    const s = sig[key];
+    if (!s || typeof s !== "object") continue;
+    const at = String(s.at ?? "").trim();
+    if (s.signed || at) out.push(label + (at ? ` (${at.replace("T", " ").slice(0, 16)})` : ""));
+  }
+  return out;
+}
+
+/** The server's jsl_cwp.closed_paper_issue message, or null when the paper is still open. */
+export function closedPaperMessage(sig: SigLike): string | null {
+  const found = closureOnPaper(sig);
+  if (!found.length) return null;
+  return "This paper permit is already closed: the closure is signed or dated on the paper ("
+    + found.join(", ") + "). A permit that is closed on paper cannot be raised in the system. "
+    + "Digitise a paper permit while the work is still open, then close it by scanning the closed "
+    + "paper on its permit page. If these closure boxes were read wrongly, untick them and clear "
+    + "their date and time.";
+}
 
 /** Same rule as jsl_cwp.paper_stage on the server (which decides; this only previews). A paper
  *  permit is run on paper and never goes through the approval steps in the tool: it starts
- *  Closed when the closure is fully signed, else Active (issued on paper). */
-export function paperStage(sig: Record<string, { signed?: boolean } | undefined>): PaperStage {
-  const s = (k: string) => Boolean(sig[k]?.signed);
-  return s("closureReceiver") && s("closureIssuer") && s("closureAreaIncharge") ? "CLOSED" : "ACTIVE";
+ *  Active (issued on paper). CLOSED = the closure is already signed or dated on the paper,
+ *  which is refused as a new permit. */
+export function paperStage(sig: SigLike): PaperStage {
+  return closureOnPaper(sig).length ? "CLOSED" : "ACTIVE";
 }
 
 export function emptyRecord(): JslRecord {

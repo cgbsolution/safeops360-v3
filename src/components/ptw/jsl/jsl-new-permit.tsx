@@ -6,8 +6,9 @@
 //   • Digitise a paper permit — photograph the filled-in paper permit, have it
 //     read, check it beside the photos, and create the same digital permit
 //     (POST /api/ptw/formats/jsl/scan → /import). A paper permit is run on paper:
-//     it starts Active (issued on paper), or Closed when the closure is fully
-//     signed, and is closed later by scanning the closed paper on the permit page.
+//     it starts Active (issued on paper) and is closed later by scanning the closed
+//     paper on the permit page. A paper whose closure is already signed or dated is
+//     refused: a job finished on paper is not raised (client, 2026-12-08).
 //     The photos are attached as the original.
 // Without the AI reading service the paper can still be typed in by hand.
 
@@ -27,6 +28,7 @@ import { takeScanFiles } from "@/lib/ptw/scan-handoff";
 import { cn } from "@/lib/utils";
 import {
   STAGE_LABEL,
+  closedPaperMessage,
   emptyRecord,
   paperStage,
   toLocalInput,
@@ -491,8 +493,12 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
   // Nothing is approved in the tool for a paper permit, so a gap on the form is a warning
   // (what the paper says is recorded as it is); only a blocking issue stops it.
   const issues: Issue[] = serverIssues.map((i) => (i.blocking ? i : { ...i, severity: "warning" as const }));
+  // Closure already signed or dated on the paper: the job is finished, so it is never raised
+  // (the server refuses it too). Live from the boxes, so a misread box can be corrected.
+  const closedMsg = closedPaperMessage(draft.signatures);
   if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
+  if (closedMsg) issues.unshift({ section: "declaration", message: closedMsg, severity: "error" });
   const blocking = issues.some((i) => i.severity === "error");
 
   return (
@@ -509,7 +515,7 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
         </div>
       )}
       <div className="space-y-4">
-        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} onRestart={restart} />
+        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} closed={stageNow === "CLOSED"} onRestart={restart} />
         <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} draft={draft}
           onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
         <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
@@ -522,7 +528,9 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
   );
 }
 
-function ReviewSummary({ review, stageLabel, onRestart }: { review: ScanReview | null; stageLabel: string; onRestart: () => void }) {
+function ReviewSummary({ review, stageLabel, closed, onRestart }: {
+  review: ScanReview | null; stageLabel: string; closed: boolean; onRestart: () => void;
+}) {
   return (
     <Card>
       <CardContent className="space-y-2 pt-5 text-sm">
@@ -533,7 +541,17 @@ function ReviewSummary({ review, stageLabel, onRestart }: { review: ScanReview |
           </div>
           <Button type="button" size="sm" variant="outline" onClick={onRestart}><RefreshCcw size={14} /> Start again</Button>
         </div>
-        <div className="text-slate-600">Starts as: <span className="font-medium text-slate-800">{stageLabel}</span></div>
+        {closed ? (
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+            <div>
+              <div className="font-medium">This paper permit is already closed on paper, so it cannot be raised.</div>
+              <div className="text-xs">The closure is signed or dated on the paper. Scan a permit while its work is open. If the closure boxes were read wrongly, correct them under &ldquo;Declaration and signatures on the paper&rdquo;.</div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-slate-600">Starts as: <span className="font-medium text-slate-800">{stageLabel}</span></div>
+        )}
         {review?.source.textOnly && (
           <div className="text-xs text-amber-800">The PDF was read from its text layer only, so ticks and handwriting may be missing.</div>
         )}
