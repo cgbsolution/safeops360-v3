@@ -7,6 +7,7 @@ import { Can } from "@/components/auth/can";
 import { markRecordTasksReadForViewer } from "@/lib/workflow/read-state";
 import { Plus, FileText, FileSpreadsheet, Printer } from "lucide-react";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { StudyStatusActions } from "./study-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -176,6 +177,12 @@ export default async function HiraStudyDetailPage(
                 ["Next review", study.nextScheduledReviewDate ? new Date(study.nextScheduledReviewDate).toLocaleDateString() : "—"],
                 ["Review frequency", study.reviewFrequency.replace(/_/g, " ")]
               ]}
+            />
+            <StudyStatusActions
+              studyId={study.id}
+              status={study.status}
+              entryCount={data.entries.length}
+              entriesNotApproved={data.entries.filter((e) => e.status !== "APPROVED").length}
             />
           </Card>
 

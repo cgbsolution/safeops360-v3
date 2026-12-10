@@ -17,7 +17,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, Save, ChevronDown, ShieldAlert, FileWarning, Sparkles } from "lucide-react";
+import { Plus, Trash2, Save, Send, ChevronDown, ShieldAlert, FileWarning, Sparkles } from "lucide-react";
+import { usePermission } from "@/components/auth/can";
 import { useCopilot } from "@/components/copilot/copilot-provider";
 import { RiskMatrixGrid } from "@/components/hira/risk-matrix-grid";
 import { UserPicker } from "@/components/ui/user-picker";
@@ -476,6 +477,7 @@ export function EntryEditor({
   // banner appears without a full reload.
   const [entryStatus, setEntryStatus] = useState(entry.status);
   const [reapprovalRaised, setReapprovalRaised] = useState(false);
+  const canSubmitForReview = usePermission("HIRA.UPDATE");
 
   // Unacceptable-risk override (elevated, time-bounded). Local live copy so the
   // banner + approve gate update without a full reload.
@@ -1142,6 +1144,27 @@ export function EntryEditor({
       setEntryStatus(data?.status ?? "APPROVED");
       setReapprovalRaised(false);
       setSuccess(true);
+      router.refresh();
+    });
+  }
+
+  // DRAFT / FLAGGED_FOR_REVIEW -> IN_REVIEW. The proxy route existed but no
+  // button called it, so a hand-written entry could never reach approval
+  // (2026-12-10). The server enforces HIRA.UPDATE and the rationale gate.
+  function submitForReview() {
+    setError(null);
+    startTransition(async () => {
+      const res = await fetch(`/api/hira/entries/${entry.id}/submit-for-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      if (!res.ok) {
+        setError(await parseApiError(res, "Submit for review failed"));
+        return;
+      }
+      const data = await res.json().catch(() => ({} as any));
+      setEntryStatus(data?.status ?? "IN_REVIEW");
       router.refresh();
     });
   }
@@ -2577,8 +2600,9 @@ export function EntryEditor({
                     : "This entry is awaiting approval."}
                 </div>
                 <div className="text-xs mt-0.5">
-                  The assessed risk or the basis for accepting it has changed, so the previous
-                  sign-off no longer covers it. Re-approve to return the entry to APPROVED.
+                  {entryStatus === "PENDING_REAPPROVAL"
+                    ? "The assessed risk or the basis for accepting it has changed, so the previous sign-off no longer covers it. Re-approve to return the entry to APPROVED."
+                    : "The assessment was submitted for review. An approver checks it and approves it."}
                 </div>
               </div>
               {canApprove && (
@@ -2587,7 +2611,7 @@ export function EntryEditor({
                   disabled={pending || isDirty || (residualRegion === "UNACCEPTABLE" && !overrideActive)}
                   variant="success"
                 >
-                  {pending ? "Approving…" : "Re-approve entry"}
+                  {pending ? "Approving…" : entryStatus === "IN_REVIEW" ? "Approve entry" : "Re-approve entry"}
                 </Button>
               )}
             </div>
@@ -2646,8 +2670,18 @@ export function EntryEditor({
           >
             Discard changes
           </Button>
+          {canSubmitForReview && (entryStatus === "DRAFT" || entryStatus === "FLAGGED_FOR_REVIEW") && (
+            <Button
+              variant="success"
+              onClick={submitForReview}
+              disabled={pending || isDirty}
+              title={isDirty ? "Save your changes first" : "Send this entry to the approver"}
+            >
+              <Send size={14} className="mr-1" /> Submit for review
+            </Button>
+          )}
           <div className="ml-auto text-xs text-slate-500">
-            Version {entry.versionNumber} · status {entry.status}
+            Version {entry.versionNumber} · status {entryStatus.replace(/_/g, " ")}
           </div>
         </div>
       </div>

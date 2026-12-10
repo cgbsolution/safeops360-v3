@@ -282,13 +282,13 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
   };
 
   return (
-    <div className={cn("grid gap-4", picked.length > 0 && "xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]")}>
+    <div className={cn("grid gap-4", picked.length > 0 && "2xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]")}>
       {picked.length > 0 && (
-        <div className="space-y-2 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-auto">
+        <div className="space-y-2 2xl:sticky 2xl:top-4 2xl:max-h-[calc(100vh-2rem)] 2xl:self-start 2xl:overflow-auto">
           {picked.map((p, i) => p.file.type === "application/pdf" ? (
             <iframe key={p.url} src={p.url} title="Closed paper permit PDF" className="h-[80vh] w-full rounded-lg border" />
           ) : (
-            <div key={p.url} className="relative aspect-[3/4] w-full overflow-hidden rounded-lg border bg-white">
+            <div key={p.url} className="relative aspect-[3/4] w-full max-w-md overflow-hidden rounded-lg border bg-white 2xl:max-w-none">
               <Image src={p.url} alt={`Closed paper page ${i + 1}`} fill unoptimized className="object-contain" />
             </div>
           ))}
@@ -345,14 +345,14 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
               {closureItems.map((c) => {
                 const v = ticks[c.code] ?? null;
                 return (
-                  <div key={c.code} className={cn("flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm",
+                  <div key={c.code} className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm",
                     v ? "border-slate-200" : "border-amber-300 bg-amber-50/60")}>
                     <span>{c.text}</span>
-                    <RadioGroup value={v ?? "NONE"} className="flex gap-3" aria-label={c.text}
+                    <RadioGroup value={v ?? "NONE"} className="flex flex-wrap gap-3" aria-label={c.text}
                       onValueChange={(x) => setTicks((t) => ({ ...t, [c.code]: x === "NONE" ? null : (x as Tick) }))}>
-                      <Label className="flex items-center gap-1 text-xs font-normal"><RadioGroupItem value="DONE" /> Done</Label>
-                      {c.naAllowed && <Label className="flex items-center gap-1 text-xs font-normal"><RadioGroupItem value="NA" /> NA</Label>}
-                      <Label className="flex items-center gap-1 text-xs font-normal"><RadioGroupItem value="NONE" /> Not ticked</Label>
+                      <Label className="flex items-center gap-1 whitespace-nowrap text-xs font-normal"><RadioGroupItem value="DONE" /> Done</Label>
+                      {c.naAllowed && <Label className="flex items-center gap-1 whitespace-nowrap text-xs font-normal"><RadioGroupItem value="NA" /> NA</Label>}
+                      <Label className="flex items-center gap-1 whitespace-nowrap text-xs font-normal"><RadioGroupItem value="NONE" /> Not ticked</Label>
                     </RadioGroup>
                   </div>
                 );

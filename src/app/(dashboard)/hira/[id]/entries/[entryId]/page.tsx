@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { canApprove, can } from "@/lib/auth/permissions";
+import { can } from "@/lib/auth/permissions";
 import { backendFetch, BackendError } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
 import { AccessRestricted } from "@/components/access-restricted";
@@ -273,8 +273,11 @@ export default async function HiraEntryDetailPage(
   // button that would 403.
   const session = await getServerSession(authOptions);
   const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
+  // plantId must be passed: an OWN_PLANT grant (Plant Head) cannot be matched
+  // from a recordId alone, so the button was hidden from Plant Heads although
+  // the backend accepts their approval (2026-12-10).
   const userCanApprove = sessionUserId
-    ? (await canApprove(sessionUserId, "HIRA", entry.id)).allowed
+    ? (await can(sessionUserId, "HIRA.APPROVE", { module: "HIRA", recordId: entry.id, plantId: study.plantId })).allowed
     : false;
   // Elevated tier (Plant Head / Corporate HSE) — gates the Unacceptable-risk
   // override. Backend re-enforces HIRA.OVERRIDE_UNACCEPTABLE regardless.
