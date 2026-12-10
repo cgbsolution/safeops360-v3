@@ -4,12 +4,13 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Workflow, ListChecks, Users, Shield, ChevronRight, Flag,
-  Sparkles, Grid3X3, AlertTriangle, ShieldCheck, CalendarClock, Gauge, FileStack, Plug
+  Sparkles, Grid3X3, AlertTriangle, ShieldCheck, CalendarClock, Gauge, FileStack, Plug, ToggleRight
 } from "lucide-react";
 import { requirePermission } from "@/lib/auth/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getPermissions } from "@/lib/auth/permissions";
+import { isSuperAdmin, SUPER_ADMIN_PERMISSION } from "@/lib/auth/super-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,15 @@ export default async function ConfigurationLandingPage() {
   const session = await getServerSession(authOptions);
   if (!session) return null;
   const userId = (session.user as any).id;
-  const perms = await getPermissions(userId);
+  const [perms, superAdmin] = await Promise.all([getPermissions(userId), isSuperAdmin()]);
 
   // Don't hard-block — admin is a multi-tile landing; show only the tiles
   // the caller has permission for, and 403 in deeper pages.
   const tiles: { title: string; href: string; icon: any; description: string; permission: string; badge?: string | number }[] = [
+    // Super Admin only — gated on isSuperAdmin() below, not on perms, so the
+    // anchor account sees it even after an RBAC reseed.
+    { title: "Module Visibility", href: "/organisation/modules", icon: ToggleRight, permission: SUPER_ADMIN_PERMISSION,
+      description: "Super Admin — hide or show modules and screens for the whole organisation. Applies to every plant and every user as soon as you save." },
     { title: "Form Dropdowns", href: "/configuration/dropdowns", icon: ListChecks, permission: "CONFIGURATION.MASTERS",
       description: "Add, edit, or remove values used in module form dropdowns (shifts, hazard categories, root causes, observation categories, etc.)." },
     { title: "Users", href: "/configuration/users", icon: Users, permission: "CONFIGURATION.USERS",
@@ -69,7 +74,7 @@ export default async function ConfigurationLandingPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {tiles.map((t) => {
-          const allowed = !!perms[t.permission];
+          const allowed = t.permission === SUPER_ADMIN_PERMISSION ? superAdmin : !!perms[t.permission];
           if (!allowed) return null;
           const Icon = t.icon;
           return (

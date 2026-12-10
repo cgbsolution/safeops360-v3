@@ -81,6 +81,7 @@ import {
   FolderCog,
   Plug,
   Cctv,
+  ToggleRight,
 } from "lucide-react";
 import { usePermissions } from "@/components/auth/can";
 import { useLicence } from "@/components/licensing/licence-provider";
@@ -115,7 +116,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-type NavItem = {
+export type NavItem = {
   href: string;
   label: string;
   icon: any;
@@ -123,16 +124,21 @@ type NavItem = {
   permission?: string;
   /** When true, only highlight this item on an exact pathname match (no sub-path prefix match). */
   exact?: boolean;
+  /** Shown only to the organisation's Super Admin (see /api/licensing/status isSuperAdmin). */
+  superAdminOnly?: boolean;
 };
 
-type NavSection = {
+export type NavSection = {
   key: string;
   label: string | null;
   items: NavItem[];
   permissionPrefix?: string;
 };
 
-const SECTIONS: NavSection[] = [
+// Exported so the Super Admin's Organisation → Modules screen and the route
+// guard use the SAME tree: every entry here is a screen the Super Admin can
+// hide or show, with no second catalogue to keep in step.
+export const SECTIONS: NavSection[] = [
   {
     key: "top",
     label: null,
@@ -535,6 +541,16 @@ const SECTIONS: NavSection[] = [
       { href: "/admin/data-quality", label: "Data Quality", icon: Radar },
     ],
   },
+  {
+    // Super Admin only. Its own section rather than a row under Configuration
+    // because the authority differs in kind: this decides which modules and
+    // screens the whole ORGANISATION sees — every plant, every user, at once.
+    key: "organisation",
+    label: "Organisation",
+    items: [
+      { href: "/organisation/modules", label: "Module Visibility", icon: ToggleRight, superAdminOnly: true },
+    ],
+  },
 ];
 
 export function AppSidebar() {
@@ -542,7 +558,11 @@ export function AppSidebar() {
   const { data: session } = useSession();
   const user = session?.user as any;
   const permissions = usePermissions();
-  const { hasModule } = useLicence();
+  const { hasModule, isNavEnabled, view: licenceView } = useLicence();
+  const isSuperAdmin = !!licenceView?.isSuperAdmin;
+  // Null on the server and on the first client paint (the licence view loads
+  // after mount), so this can't cause a hydration mismatch.
+  const roleLabel = isSuperAdmin ? "SUPER ADMIN" : (user?.role?.replace(/_/g, " ") ?? "");
   const [inboxCount, setInboxCount] = React.useState<number | null>(null);
   // Hydration guard. `permissions` and `hasModule()` come from client-only state
   // (async permission fetch + per-factory licence fetch) whose value at the first
@@ -661,12 +681,17 @@ export function AppSidebar() {
             // (permission-less items shown; everything else deferred), so SSR and
             // the first client paint are byte-identical. Real filtering resumes
             // once hydrated.
-            if (!hydrated) return !item.permission;
+            if (!hydrated) return !item.permission && !item.superAdminOnly;
+            if (item.superAdminOnly) return isSuperAdmin;
             // Module entitlement gate (licence) — hide items whose module the
             // licence doesn't include. Core/unmatched routes (module === null)
             // always pass. This is UX; the API enforces independently.
             const mod = moduleForPath(item.href);
             if (mod && !hasModule(mod)) return false;
+            // Screen gate — the Super Admin can hide any screen for everyone.
+            // A section whose screens are all hidden drops out via the
+            // visibleItems.length check below.
+            if (!isNavEnabled(item.href)) return false;
             if (!item.permission) return true;
             return !!permissions[item.permission];
           });
@@ -764,7 +789,7 @@ export function AppSidebar() {
                       {user?.name ?? "Loading..."}
                     </span>
                     <span className="truncate text-xs text-sidebar-foreground/70">
-                      {user?.role?.replace(/_/g, " ") ?? ""}
+                      {roleLabel}
                     </span>
                   </div>
                   <ChevronsUpDown className="ml-auto size-4 opacity-70" />
@@ -797,7 +822,7 @@ export function AppSidebar() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Role · {user?.role?.replace(/_/g, " ") ?? ""}
+                  Role · {roleLabel}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>

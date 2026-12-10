@@ -11,6 +11,12 @@
 // home plant, and written to the `safeops_active_plant` cookie so the API proxy
 // forwards it and the Python API enforces per-factory access too.
 //
+// The Super Admin layer rides along on /api/licensing/modules:
+//   * orgDisabledModules — licensed modules switched off for the organisation
+//     (so the route guard can say "ask your Super Admin", not "buy a licence"),
+//   * disabledSubModules — individual screens (sidebar hrefs) hidden for
+//     everyone; the sidebar drops them and the route guard blocks them.
+//
 // IMPORTANT: UX layer. The Python API is the real boundary — on a fetch error we
 // fail OPEN here (assume operational + ceiling) since the API still enforces.
 
@@ -38,6 +44,10 @@ export type LicenceStatusView = {
   limits: { maxSites: number | null; maxUsers: number | null; maxFactories: number | null };
   featureFlags: Record<string, boolean>;
   isAdmin?: boolean;
+  /** The organisation owner — can hide / show modules and screens for everyone. */
+  isSuperAdmin?: boolean;
+  /** Licensed modules the Super Admin switched off for the whole organisation. */
+  orgDisabledModules?: string[];
   usage?: { users: number; sites: number; factories: number };
   installationId?: string | null;
   clockTamperWarning?: boolean;
@@ -53,8 +63,21 @@ type LicenceContextValue = {
   isLocked: boolean;
   activePlantId: string | null;
   hasModule: (code: string) => boolean;
+  /** Licensed modules the Super Admin switched off for the whole organisation. */
+  orgDisabledModules: Set<string>;
+  /** Why a module is missing: true when the organisation turned it off. */
+  isOrgDisabled: (code: string) => boolean;
+  /** Screen hrefs the Super Admin has hidden for everyone. */
+  disabledSubModules: Set<string>;
+  /** False when the Super Admin hid this screen. Takes a sidebar href. */
+  isNavEnabled: (href: string) => boolean;
   refresh: () => Promise<void>;
 };
+
+/** One spelling per screen: `/cams/` and `/cams` are the same entry. */
+export function normaliseNavHref(href: string): string {
+  return href.replace(/\/+$/, "") || "/";
+}
 
 const FALLBACK: LicenceContextValue = {
   loading: true,
@@ -63,6 +86,10 @@ const FALLBACK: LicenceContextValue = {
   isLocked: false,
   activePlantId: null,
   hasModule: () => true,
+  orgDisabledModules: new Set(),
+  isOrgDisabled: () => false,
+  disabledSubModules: new Set(),
+  isNavEnabled: () => true,
   refresh: async () => {},
 };
 
@@ -87,6 +114,11 @@ export function LicenceProvider({ children }: { children: React.ReactNode }) {
   const [view, setView] = useState<LicenceStatusView | null>(null);
   // effective module codes for the active factory; null until first load.
   const [effective, setEffective] = useState<Set<string> | null>(null);
+  // Licensed-but-org-disabled module codes, for the "ask your Super Admin" copy.
+  const [orgDisabled, setOrgDisabled] = useState<Set<string>>(new Set());
+  // Screen-level hides (sidebar hrefs). Separate from orgDisabled: that holds
+  // module codes, this holds hrefs, and different gates consume them.
+  const [subDisabled, setSubDisabled] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -100,12 +132,18 @@ export function LicenceProvider({ children }: { children: React.ReactNode }) {
       if (modulesRes.ok) {
         const j = await modulesRes.json();
         setEffective(new Set<string>(j.enabledModules ?? []));
+        setOrgDisabled(new Set<string>(j.orgDisabledModules ?? []));
+        setSubDisabled(new Set<string>((j.disabledSubModules ?? []).map(normaliseNavHref)));
       } else {
         setEffective(null);
+        setOrgDisabled(new Set());
+        setSubDisabled(new Set());
       }
     } catch {
       setView(null);
       setEffective(null);
+      setOrgDisabled(new Set());
+      setSubDisabled(new Set());
     } finally {
       setLoading(false);
     }
@@ -135,9 +173,15 @@ export function LicenceProvider({ children }: { children: React.ReactNode }) {
       activePlantId,
       hasModule: (code: string) =>
         !known && !effective ? true : set.has(code),
+      orgDisabledModules: orgDisabled,
+      // Only meaningful for a module NOT in the effective set — it answers
+      // "why is this missing", not "is this missing".
+      isOrgDisabled: (code: string) => orgDisabled.has(code),
+      disabledSubModules: subDisabled,
+      isNavEnabled: (href: string) => !subDisabled.has(normaliseNavHref(href)),
       refresh,
     };
-  }, [view, effective, loading, activePlantId, refresh]);
+  }, [view, effective, orgDisabled, subDisabled, loading, activePlantId, refresh]);
 
   return <LicenceContext.Provider value={value}>{children}</LicenceContext.Provider>;
 }
