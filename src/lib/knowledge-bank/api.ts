@@ -155,7 +155,7 @@ export type KbCitation = {
 export type KbPassage = { ref: string; documentId: string; docNo: string; title: string; versionNo: number; page: number | null; text: string; href: string };
 
 export type KbAnswer = {
-  question: string; mode: "answer" | "passages" | "none"; covered: boolean; answer: string | null; message?: string;
+  question: string; mode: "answer" | "passages" | "none"; covered: boolean; answer: string | null; message?: string; scopeNote?: string;
   citations: KbCitation[]; sources: { documentId: string; docNo: string; title: string; versionNo: number; href: string }[];
   passages: KbPassage[]; aiAvailable: boolean;
 };

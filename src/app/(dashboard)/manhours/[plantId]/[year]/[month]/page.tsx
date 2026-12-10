@@ -172,7 +172,9 @@ export default async function ManhoursDetailPage(
               comments: h.comments,
               performedBy: toParty(h.performedBy)
             }))}
-            pendingTasks={instance.pendingTasks.map((t) => ({
+            // Only open tasks: a finished workflow's completed tasks would
+            // otherwise show under "Awaiting action".
+            pendingTasks={instance.pendingTasks.filter((t) => OPEN_TASK_STATUSES.includes(t.status)).map((t) => ({
               id: t.id,
               stepId: t.stepId,
               stepName: t.stepName,

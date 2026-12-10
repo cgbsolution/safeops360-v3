@@ -4,6 +4,7 @@
 // app/routers/psi.py serialisers.
 
 import { readApiError } from "@/lib/client-errors";
+import { APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 export type PlantOption = { id: string; code: string; name: string };
@@ -53,10 +54,11 @@ export function label(code: string | null | undefined): string {
 
 export function fmtDate(iso: string | null | undefined, withTime = false): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  // Plant clock on server and browser alike (Vercel renders in UTC).
+  const d = parseApiDate(iso);
   return withTime
-    ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE })
+    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 /** yyyy-mm-dd for <Input type="date"> from an ISO string (local date). */

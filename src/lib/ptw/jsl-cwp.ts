@@ -10,17 +10,39 @@ export type WorkTypeDef = { code: string; label: string; block: string | null; p
 export type SafetyCheckDef = {
   code: string; no: number; text: string;
   detail?: string; detailWhen?: "YES" | "NO"; noAllowed?: boolean; naAllowed?: boolean;
+  /** What the rules use the line for (GAS, BACK_SIDE, LOTO, HEIGHT, HIRA, PPE, LEGAL). */
+  role?: string;
 };
 export type BlockItemDef = { code: string; text: string; critical: boolean; validate: boolean };
 export type BlockDef = { code: string; title: string; workTypes: "ALL" | string[]; items: BlockItemDef[] };
 export type ClosureItemDef = { code: string; text: string; naAllowed?: boolean };
 
+/** The paper as the server serves it: version 2 is the client's final form (2026-12-09), version 1
+ *  the draft. A stored permit comes with the definition of the paper it was made on. Fields marked
+ *  optional are absent from servers older than version 2. */
 export type JslDefinition = {
   code: string;
   version: number;
   header: Record<string, string>;
   units: string[];
   shifts: string[];
+  shiftLabels?: Record<string, string>;
+  /** Final form: "Department:-" and "Contractor / Agency (if any):-" lines, and a department per signatory. */
+  hasDepartment?: boolean;
+  hasContractor?: boolean;
+  signatoryDepartments?: boolean;
+  typeOfWorkHeading?: string;
+  workDescriptionHeading?: string;
+  lotoHeading?: string;
+  lotoSourceHint?: string;
+  gasHeading?: string;
+  heightFitLabel?: string;
+  declarationHeading?: string;
+  handoverRules?: string[];
+  /** "Very Important:" at the foot of the front. */
+  importantNotes?: string[];
+  checklistCompletedLabel?: string;
+  otherPrecautionsHeading?: string;
   maxHours: number;
   extensionMaxHours: number;
   maxPersons: number;
@@ -64,7 +86,8 @@ export type GasRow = {
   toxicGas: string | null; toxicPpm: number | null; toxicTlv: number | null;
   testerName: string | null; testerUserId?: string | null; phase: GasPhase;
 };
-export type Person = { name: string; userId: string | null; htFit: boolean };
+/** signed: the person's Sign box on the paper (paper permits only). */
+export type Person = { name: string; userId: string | null; htFit: boolean; signed?: boolean };
 
 export type JslRecord = {
   workTypes: string[];
@@ -77,6 +100,11 @@ export type JslRecord = {
   persons: Person[];
   backSide: Record<string, Record<string, { answer: BackAnswer | null; remark: string | null }>>;
   otherPrecautions: string | null;
+  /** Final form: as written / picked ("Department:-", "Contractor / Agency (if any):-"). */
+  department?: string | null;
+  contractorAgency?: string | null;
+  /** The "All applicable blocks completed" tick under the back side (paper). */
+  allBlocksCompleted?: boolean | null;
 };
 
 // blocking: stays an error even on a paper permit signed past the issuer (whose
@@ -89,11 +117,15 @@ export type CheckResult = { issues: Issue[]; applicableBlocks: string[]; gasTest
 export type SignatureRec = {
   name?: string | null; userId?: string | null; at?: string | null;
   source?: "PAPER" | "DIGITAL"; writtenName?: string | null; hasImage?: boolean;
+  /** As written on the paper, or the department on the signer's account (signed in the tool). */
+  department?: string | null;
 };
 
 export type HandoverRow = {
   date: string | null; timeFrom: string | null; timeTo: string | null;
   receiverName: string | null; issuerName: string | null;
+  /** Paper rows: a mark in the Receiver Sign / Issuer Sign box. */
+  receiverSigned?: boolean; issuerSigned?: boolean;
   status?: string; reason?: string | null; source?: "PAPER" | "DIGITAL";
 };
 
@@ -151,16 +183,37 @@ export const CLOSURE_SIGNATURE_KEYS = [
   { key: "closureAreaIncharge", label: "Area In-charge" },
 ] as const;
 
-// Same items as jsl_cwp.CLOSURE_ITEMS on the server, for when the permit's definition is not loaded.
+// Same items as jsl_cwp.CLOSURE_ITEMS on the server (final form), for when the permit's definition is not loaded.
 export const CLOSURE_ITEMS_FALLBACK: ClosureItemDef[] = [
   { code: "JOB_COMPLETED", text: "Job completed" },
   { code: "TOOLS_REMOVED", text: "Tools & material removed" },
   { code: "HOUSEKEEPING", text: "Housekeeping done" },
   { code: "PERSONS_WITHDRAWN", text: "Persons withdrawn" },
   { code: "GUARDS_REINSTATED", text: "Guards reinstated", naAllowed: true },
-  { code: "LOTO_REMOVED", text: "LOTO removed / re-energised by authorised person", naAllowed: true },
-  { code: "FINAL_INSPECTION", text: "Final inspection done / area safe" },
+  { code: "LOTO_REMOVED", text: "LOTO removed", naAllowed: true },
+  { code: "FINAL_INSPECTION", text: "Final inspection done" },
 ];
+
+/** "CHECKLIST VERIFIED BY" under the back side (paper permits). */
+export const CHECKLIST_SIGNATURE_KEYS = [
+  { key: "checklistReceiver", label: "Permit Receiver (Executor)" },
+  { key: "checklistIssuer", label: "Permit Issuer" },
+  { key: "checklistAreaIncharge", label: "Area In-charge" },
+  { key: "checklistGasTester", label: "Gas Tester (if required)" },
+] as const;
+
+/** A shift code as the paper prints it ("GENERAL" → "General"). */
+export function shiftLabel(def: Pick<JslDefinition, "shiftLabels">, s: string | null | undefined): string {
+  if (!s) return "—";
+  return def.shiftLabels?.[s] ?? (s === "GENERAL" ? "General" : s);
+}
+
+/** The safety-check hint: a No stops the permit, except lines the paper lets be No with a note. */
+export function safetyChecksHint(def: Pick<JslDefinition, "safetyChecks">): string {
+  const except = def.safetyChecks.filter((c) => c.noAllowed).map((c) => c.no);
+  return "Yes / No / NA for every line. A No means the control is not in place, so the permit cannot be raised"
+    + (except.length ? ` (line ${except.join(", ")} excepted, with the requirement written).` : ".");
+}
 
 /** The paper numbers match, ignoring case, outer spaces and leading zeros: '0458' = '458'.
  *  Same rule as service._serial_key on the server. */
@@ -193,12 +246,14 @@ export type ReviewStatus = "ok" | "low" | "unreadable" | "unresolved" | "blank";
 export type ReviewField = {
   value: unknown; text: unknown; confidence: number; status: ReviewStatus; note: string | null;
   candidates?: { id: string; name: string }[];
+  /** Department / contractor: the master row the written name was linked to, if any. */
+  linkedId?: string | null;
 };
 export type ReviewPerson = {
   text: string | null; userId: string | null; name: string | null; score: number;
   status: "ok" | "blank" | "unresolved"; reason: string | null; candidates: { id: string; name: string }[];
 };
-export type PaperSignature = { signed: boolean; at: string | null; writtenName: string | null };
+export type PaperSignature = { signed: boolean; at: string | null; writtenName: string | null; department?: string | null };
 export type PaperStage = "ISSUER" | "AREA_INCHARGE" | "ACTIVE" | "WORK_COMPLETED" | "HANDBACK" | "CLOSED";
 
 export type ScanReview = {
@@ -210,12 +265,15 @@ export type ScanReview = {
   workDescription: string | null;
   areaId: string | null;
   paperSerialNo: string | null;
+  /** The department / contractor company the written names were linked to (final form). */
+  departmentId?: string | null;
+  contractorCompanyId?: string | null;
   fields: Record<string, ReviewField>;
   checkConfidence: Record<string, number>;
   blockConfidence: Record<string, number>;
   backUnreadable: string[];
   people: Record<"receiver" | "issuer" | "areaIncharge", ReviewPerson>;
-  persons: { name: string; userId: string | null; matchedName: string | null; htFit: boolean; confidence: number;
+  persons: { name: string; userId: string | null; matchedName: string | null; htFit: boolean; signed?: boolean; confidence: number;
     /** No user has this name; users with a similar one, offered (never linked for the user). */
     candidates?: { id: string; name: string }[] }[];
   signatures: Record<string, PaperSignature>;
@@ -294,6 +352,7 @@ export function emptyRecord(): JslRecord {
   return {
     workTypes: [], otherWorkType: null, unit: null, shift: null, safetyChecks: {},
     loto: { sheetAttached: null, rows: [] }, gasLog: [], persons: [], backSide: {}, otherPrecautions: null,
+    department: null, contractorAgency: null, allBlocksCompleted: null,
   };
 }
 

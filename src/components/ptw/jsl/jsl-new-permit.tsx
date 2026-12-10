@@ -57,7 +57,8 @@ function blankDraft(): JslDraft {
   const to = new Date(from.getTime() + 8 * 3_600_000);
   return {
     record: emptyRecord(), validFrom: toLocalInput(from), validTo: toLocalInput(to), location: "", workDescription: "",
-    areaId: null, issuerId: null, areaInchargeId: null, declarationAccepted: false, signature: null,
+    areaId: null, departmentId: null, contractorCompanyId: null,
+    issuerId: null, areaInchargeId: null, declarationAccepted: false, signature: null,
     receiverId: null, paperSerialNo: "", signatures: {}, closureItems: {}, handover: [],
   };
 }
@@ -68,6 +69,7 @@ function draftFromReview(r: ScanReview): JslDraft {
     record: { ...emptyRecord(), ...r.record },
     validFrom: r.validFrom ?? "", validTo: r.validTo ?? "",
     location: r.location ?? "", workDescription: r.workDescription ?? "", areaId: r.areaId,
+    departmentId: r.departmentId ?? null, contractorCompanyId: r.contractorCompanyId ?? null,
     receiverId: r.people.receiver.userId, issuerId: r.people.issuer.userId, areaInchargeId: r.people.areaIncharge.userId,
     paperSerialNo: r.paperSerialNo ?? "", signatures: r.signatures,
     closureItems: Object.fromEntries(Object.entries(r.closure.items).map(([k, v]) => [k, v])),
@@ -136,13 +138,16 @@ async function issuesFrom422(res: Response, fallback: string): Promise<{ message
 }
 
 export function JslNewPermit({
-  def, readiness, plant, plants, areas, currentUser, initialMode, hira = null,
+  def, readiness, plant, plants, areas, departments = [], contractors = [], currentUser, initialMode, hira = null,
 }: {
   def: JslDefinition;
   readiness: Readiness;
   plant: Option;
   plants: Option[];
   areas: Option[];
+  /** The plant's departments and the active contractor companies, for the final form's lines. */
+  departments?: Option[];
+  contractors?: Option[];
   currentUser: { id: string; name: string };
   initialMode: "digital" | "paper";
   hira?: JslHiraPrefill | null;
@@ -172,10 +177,11 @@ export function JslNewPermit({
           <TabsTrigger value="paper"><ScanLine size={14} className="mr-1.5" /> Digitise a paper permit</TabsTrigger>
         </TabsList>
         <TabsContent value="digital" className="mt-4">
-          <DigitalPermit def={def} ready={readiness.ready} plant={plant} areas={areas} currentUser={currentUser} hira={hira} />
+          <DigitalPermit def={def} ready={readiness.ready} plant={plant} areas={areas} departments={departments}
+            contractors={contractors} currentUser={currentUser} hira={hira} />
         </TabsContent>
         <TabsContent value="paper" className="mt-4">
-          <PaperPermit def={def} ready={readiness.ready} plant={plant} areas={areas} />
+          <PaperPermit def={def} ready={readiness.ready} plant={plant} areas={areas} departments={departments} contractors={contractors} />
         </TabsContent>
       </Tabs>
     </div>
@@ -183,9 +189,9 @@ export function JslNewPermit({
 }
 
 // ── fill in the tool ─────────────────────────────────────────────────────────
-function DigitalPermit({ def, ready, plant, areas, currentUser, hira }: {
-  def: JslDefinition; ready: boolean; plant: Option; areas: Option[]; currentUser: { id: string; name: string };
-  hira: JslHiraPrefill | null;
+function DigitalPermit({ def, ready, plant, areas, departments, contractors, currentUser, hira }: {
+  def: JslDefinition; ready: boolean; plant: Option; areas: Option[]; departments: Option[]; contractors: Option[];
+  currentUser: { id: string; name: string }; hira: JslHiraPrefill | null;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<JslDraft>(() => {
@@ -214,6 +220,7 @@ function DigitalPermit({ def, ready, plant, areas, currentUser, hira }: {
         body: JSON.stringify({
           plantId: plant.id, record: draft.record, validFrom: draft.validFrom, validTo: draft.validTo,
           location: draft.location, workDescription: draft.workDescription, areaId: draft.areaId,
+          departmentId: draft.departmentId, contractorCompanyId: draft.contractorCompanyId,
           issuerId: draft.issuerId, areaInchargeId: draft.areaInchargeId,
           declaration: { accepted: draft.declarationAccepted, signatureImageBase64: draft.signature },
           hiraEntryId: hira?.hiraEntryId ?? null, hiraEntryHazardId: hira?.hiraEntryHazardId ?? null,
@@ -235,7 +242,7 @@ function DigitalPermit({ def, ready, plant, areas, currentUser, hira }: {
 
   return (
     <div className="space-y-4">
-      <JslPermitForm def={def} mode="digital" plantId={plant.id} areas={areas} draft={draft}
+      <JslPermitForm def={def} mode="digital" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
         onChange={(p) => setDraft((d) => ({ ...d, ...p }))} check={check} receiverName={currentUser.name} />
       <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
         <Button type="button" onClick={submit} disabled={!ready || busy || blocking}>
@@ -263,7 +270,9 @@ function SubmitBar({ issues, checking, verified, error, children }: {
 }
 
 // ── digitise a paper permit ──────────────────────────────────────────────────
-function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: boolean; plant: Option; areas: Option[] }) {
+function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
+  def: JslDefinition; ready: boolean; plant: Option; areas: Option[]; departments: Option[]; contractors: Option[];
+}) {
   const router = useRouter();
   const [picked, setPicked] = useState<Picked[]>([]);
   const [stage, setStage] = useState<"pick" | "reading" | "review">("pick");
@@ -373,6 +382,7 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
         body: JSON.stringify({
           plantId: plant.id, record: draft.record, validFrom: draft.validFrom, validTo: draft.validTo,
           location: draft.location, workDescription: draft.workDescription, areaId: draft.areaId,
+          departmentId: draft.departmentId, contractorCompanyId: draft.contractorCompanyId,
           receiverId: draft.receiverId, issuerId: draft.issuerId, areaInchargeId: draft.areaInchargeId,
           paperSerialNo: draft.paperSerialNo || null, signatures: draft.signatures,
           closure: { items: draft.closureItems }, handover: draft.handover,
@@ -518,7 +528,7 @@ function PaperPermit({ def, ready, plant, areas }: { def: JslDefinition; ready: 
       )}
       <div className="space-y-4">
         <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} closed={stageNow === "CLOSED"} onRestart={restart} />
-        <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} draft={draft}
+        <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
           onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
         <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
           <Button type="button" onClick={create} disabled={!ready || busy || blocking}>

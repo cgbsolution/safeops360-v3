@@ -14,7 +14,10 @@ import { backendCandidates } from "@/lib/backend-hosts";
 const DEADLINE_MS = 110_000;
 
 /** Forwards the request to `backendPath` (with the request's query string). */
-export async function proxyLongRead(req: NextRequest, backendPath: string, what: string): Promise<NextResponse> {
+export async function proxyLongRead(
+  req: NextRequest, backendPath: string, what: string,
+  timeoutMessage = "Reading the permit took too long. Try again, or type it in from the paper.",
+): Promise<NextResponse> {
   const base = backendCandidates()[0];
   if (!base) {
     return NextResponse.json({ detail: "BACKEND_URL is not configured for this deployment." }, { status: 503 });
@@ -45,9 +48,7 @@ export async function proxyLongRead(req: NextRequest, backendPath: string, what:
     // eslint-disable-next-line no-console
     console.error(`[${what} proxy] upstream failed`, { message: err?.message, timedOut });
     return NextResponse.json(
-      { detail: timedOut
-          ? "Reading the permit took too long. Try again, or type it in from the paper."
-          : "Could not reach the server. Check the connection and try again." },
+      { detail: timedOut ? timeoutMessage : "Could not reach the server. Check the connection and try again." },
       { status: timedOut ? 504 : 502 }
     );
   }

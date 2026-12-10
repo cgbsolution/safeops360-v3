@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { confirmDialog, promptDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { UserPicker } from "@/components/ui/user-picker";
 import { cn } from "@/lib/utils";
 import { csmFetch, dateToIso, fmtDate, label, type Clearance, type CsmMeta, type Worker, type WorkOrderDetail } from "@/lib/csm/api";
 import { EmptyRow, ErrorBox, Field, KeyVal, LinkButton, Panel, Pill } from "./shared";
@@ -129,7 +130,25 @@ export function WorkOrderDetailView({ id, meta }: { id: string; meta: CsmMeta | 
             <KeyVal k="Contract / PO" v={w.contractRef} />
             <KeyVal k="Start" v={fmtDate(w.startDate)} />
             <KeyVal k="End" v={fmtDate(w.endDate)} />
-            <KeyVal k="Engineer-in-charge" v={w.engineerInChargeName} />
+            {["COMPLETED", "CANCELLED"].includes(w.status) ? (
+              <KeyVal k="Engineer-in-charge" v={w.engineerInChargeName} />
+            ) : (
+              // Editable here too: a work order saved without one could
+              // otherwise never be activated.
+              <div>
+                <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Engineer-in-charge</div>
+                <UserPicker
+                  value={w.engineerInChargeId}
+                  onChange={(uid) => {
+                    if (uid && uid !== w.engineerInChargeId) call("", "PATCH", { engineerInChargeId: uid }, "Engineer-in-charge saved");
+                  }}
+                  filter={{ plantId: w.plantId }}
+                  placeholder="Assign engineer"
+                  disabled={busy}
+                  className="mt-0.5"
+                />
+              </div>
+            )}
             <KeyVal k="Manpower" v={w.estimatedManpower} />
             <KeyVal k="Supervisors" v={w.supervisorCount === null ? "—" : `${w.supervisorCount}${ratio ? ` (1:${ratio})` : ""}`} />
             <KeyVal k="High-risk activities" v={w.highRiskActivities.map(label).join(", ") || "None"} />
@@ -287,7 +306,7 @@ function AddWorkersDialog({ open, onOpenChange, w, onSaved }: { open: boolean; o
     try {
       const r = await csmFetch<Worker>(`/api/csm/contractors/${w.contractorCompanyId}/workers`, {
         method: "POST",
-        json: { fullName: nw.fullName, primaryTrade: nw.primaryTrade || null, mobileNumber: nw.mobileNumber || null, medicalValidUntil: dateToIso(nw.medical) },
+        json: { fullName: nw.fullName.trim(), primaryTrade: nw.primaryTrade.trim(), mobileNumber: nw.mobileNumber.trim(), medicalValidUntil: dateToIso(nw.medical) },
       });
       toast({ variant: "success", title: `${r.fullName} registered (${r.workerCode})` });
       setNw({ fullName: "", primaryTrade: "", mobileNumber: "", medical: "" });
@@ -345,11 +364,11 @@ function AddWorkersDialog({ open, onOpenChange, w, onSaved }: { open: boolean; o
           <div className="mb-2 text-xs font-semibold text-slate-700">Register a new worker</div>
           <div className="grid gap-2 sm:grid-cols-4">
             <Field label="Full name" required><Input value={nw.fullName} onChange={(e) => setNw({ ...nw, fullName: e.target.value })} /></Field>
-            <Field label="Trade"><Input value={nw.primaryTrade} onChange={(e) => setNw({ ...nw, primaryTrade: e.target.value })} /></Field>
-            <Field label="Mobile"><Input value={nw.mobileNumber} onChange={(e) => setNw({ ...nw, mobileNumber: e.target.value })} /></Field>
+            <Field label="Trade" required><Input value={nw.primaryTrade} onChange={(e) => setNw({ ...nw, primaryTrade: e.target.value })} /></Field>
+            <Field label="Mobile" required><Input type="tel" inputMode="tel" value={nw.mobileNumber} onChange={(e) => setNw({ ...nw, mobileNumber: e.target.value })} placeholder="e.g. 98765 43210" /></Field>
             <Field label="Medical valid until"><Input type="date" value={nw.medical} onChange={(e) => setNw({ ...nw, medical: e.target.value })} /></Field>
           </div>
-          <Button size="sm" variant="outline" className="mt-2" disabled={busy || nw.fullName.trim().length < 2} onClick={registerWorker}>Register worker</Button>
+          <Button size="sm" variant="outline" className="mt-2" disabled={busy || nw.fullName.trim().length < 2 || nw.primaryTrade.trim().length < 2 || nw.mobileNumber.replace(/\D/g, "").length < 8} onClick={registerWorker}>Register worker</Button>
         </div>
         <ErrorBox error={error} />
         <DialogFooter>

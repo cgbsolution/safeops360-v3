@@ -125,6 +125,7 @@ function AnswerView({ ans }: { ans: KbAnswer }) {
       <Card>
         <CardContent className="space-y-2 pt-4 text-sm text-slate-700">
           <div className="font-medium">{ans.answer}</div>
+          {ans.message && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{ans.message}</div>}
           <p className="text-xs text-slate-500">Try different words, or browse the categories. If a standard or procedure is missing, tell your HSE team so it can be added.</p>
         </CardContent>
       </Card>
@@ -140,6 +141,8 @@ function AnswerView({ ans }: { ans: KbAnswer }) {
   }
   return (
     <div className="space-y-3">
+      {ans.scopeNote && <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700">{ans.scopeNote}</div>}
+      {!ans.covered && ans.message && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{ans.message}</div>}
       <Card className={ans.covered ? "border-emerald-200" : "border-amber-200"}>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">

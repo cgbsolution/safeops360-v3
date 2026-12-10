@@ -59,6 +59,13 @@ export default async function NewPermitPage(
 
   if (format && format.format && formatPlantId) {
     const plant = plants.find((p) => p.id === formatPlantId)!;
+    // The final form's "Department:-" and "Contractor / Agency (if any):-" lines.
+    const [departments, contractors] = format.definition.hasDepartment || format.definition.hasContractor
+      ? await Promise.all([
+          prisma.department.findMany({ where: { plantId: plant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+          prisma.contractorCompany.findMany({ where: { status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+        ])
+      : [[], []];
     return (
       <div className="max-w-6xl">
         <PageHeader
@@ -72,6 +79,8 @@ export default async function NewPermitPage(
           plant={{ id: plant.id, name: plant.name }}
           plants={plants.map((p) => ({ id: p.id, name: p.name }))}
           areas={plant.areas.map((a) => ({ id: a.id, name: a.name })).sort((a, b) => a.name.localeCompare(b.name))}
+          departments={departments}
+          contractors={contractors}
           currentUser={{ id: (user as any).id as string, name: ((user as any).name as string) ?? "You" }}
           initialMode={searchParams.scan === "1" ? "paper" : "digital"}
           hira={hiraPrefill ? {

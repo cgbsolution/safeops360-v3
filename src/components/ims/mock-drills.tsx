@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { UserPicker } from "@/components/ui/user-picker";
 import { fmtDate, imsFetch, label, localToIso, toLocalInput, type FireDrill, type ImsMeta, type PlantOption } from "@/lib/ims/api";
+import { parseApiDate } from "@/lib/utils";
 import { ALL_PLANTS, EmptyRow, ErrorBox, Field, PlantSelect, plantParam, StatusBadge } from "./shared";
 
 const OUTCOMES = ["SATISFACTORY", "NEEDS_IMPROVEMENT", "UNSATISFACTORY"];
@@ -45,7 +46,7 @@ export function MockDrillsView({ plants, defaultPlantId, meta }: { plants: Plant
   useEffect(() => { load(); }, [load]);
 
   const now = Date.now();
-  const isOverdue = (d: FireDrill) => d.status === "PLANNED" && !!d.scheduledDate && new Date(d.scheduledDate).getTime() < now;
+  const isOverdue = (d: FireDrill) => d.status === "PLANNED" && !!d.scheduledDate && parseApiDate(d.scheduledDate).getTime() < now;
   const rows = all
     .filter((d) => plant === ALL_PLANTS || d.plantId === plant)
     .filter((d) => status === ANY || (status === "OVERDUE" ? isOverdue(d) : d.status === status))

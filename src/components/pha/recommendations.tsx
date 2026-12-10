@@ -98,16 +98,18 @@ export function AddRecDialog({
 }
 
 export function EditRecDialog({ rec, onClose, onSaved, textEditable }: { rec: Recommendation | null; onClose: () => void; onSaved: (r: Recommendation) => void; textEditable: boolean }) {
+  const { toast } = useToast();
   const [text, setText] = useState("");
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [due, setDue] = useState("");
   const [priority, setPriority] = useState("MEDIUM");
+  const [raiseCapa, setRaiseCapa] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (rec) {
-      setText(rec.text); setOwnerId(rec.ownerId); setDue(toDateInput(rec.dueDate)); setPriority(rec.priority); setError(null);
+      setText(rec.text); setOwnerId(rec.ownerId); setDue(toDateInput(rec.dueDate)); setPriority(rec.priority); setRaiseCapa(true); setError(null);
     }
   }, [rec]);
 
@@ -118,7 +120,16 @@ export function EditRecDialog({ rec, onClose, onSaved, textEditable }: { rec: Re
     try {
       const body: Record<string, unknown> = { ownerId, dueDate: dateInputToIso(due), priority };
       if (textEditable && text !== rec.text) body.text = text;
-      onSaved(await phaFetch<Recommendation>(`/api/pha/recommendations/${rec.id}`, { method: "PATCH", json: body }));
+      let saved = await phaFetch<Recommendation>(`/api/pha/recommendations/${rec.id}`, { method: "PATCH", json: body });
+      if (!rec.capaId && raiseCapa && ownerId) {
+        try {
+          saved = await phaFetch<Recommendation>(`/api/pha/recommendations/${rec.id}/capa`, { method: "POST" });
+          toast({ title: `${saved.recLabel} tracked as ${saved.capaNumber}`, variant: "success" });
+        } catch (e: any) {
+          toast({ title: "Saved, but the CAPA was not raised", description: e?.message, variant: "error" });
+        }
+      }
+      onSaved(saved);
       onClose();
     } catch (e: any) {
       setError(e?.message ?? "Could not save");
@@ -149,6 +160,12 @@ export function EditRecDialog({ rec, onClose, onSaved, textEditable }: { rec: Re
           <Field label="Target date" hint={rec?.capaNumber ? `Changes follow onto ${rec.capaNumber}.` : undefined}>
             <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
           </Field>
+          {rec && !rec.capaId && (
+            <div className="flex items-center gap-2">
+              <Checkbox id="edit-raise-capa" checked={raiseCapa && Boolean(ownerId)} onCheckedChange={(v) => setRaiseCapa(v === true)} disabled={!ownerId} />
+              <Label htmlFor="edit-raise-capa" className="text-sm">Track as a CAPA {ownerId ? "" : "(needs an owner)"}</Label>
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>

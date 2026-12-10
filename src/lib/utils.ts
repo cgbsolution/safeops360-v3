@@ -20,6 +20,15 @@ export function cn(...inputs: ClassValue[]) {
 // NEXT_PUBLIC_APP_TIMEZONE. It must be a valid IANA zone name.
 export const APP_TIME_ZONE = process.env.NEXT_PUBLIC_APP_TIMEZONE || "Asia/Kolkata";
 
+/**
+ * Parse an API timestamp. The backend stores UTC in zone-less columns, so a
+ * date-time with no offset ("2026-11-30T12:14:00") is UTC — `new Date()` would
+ * read it as browser-local time and show it 5 h 30 min early in IST.
+ */
+export function parseApiDate(iso: string): Date {
+  return new Date(/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(iso) ? `${iso}Z` : iso);
+}
+
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "—";
   const d = typeof date === "string" ? new Date(date) : date;

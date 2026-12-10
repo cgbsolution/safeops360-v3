@@ -14,6 +14,9 @@
     "src/app/api/ptw/*/form/closure-scan/route.ts": {
       "maxDuration": 120
     },
+    "src/app/api/pha/nodes/*/ai-suggest/route.ts": {
+      "maxDuration": 120
+    },
     "src/app/api/**/*.ts": {
       "maxDuration": 30
     }

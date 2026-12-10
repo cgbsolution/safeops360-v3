@@ -1,9 +1,13 @@
 "use client";
 
 // The JSL Hisar Common Work Permit, on screen, in the paper's order:
-//   front  — header, type of work, work description, safety checks 1–13,
-//            LOTO / isolation, gas test log, persons on the job, declaration
+//   front  — header, type of work, work description (with department and
+//            contractor / agency on the final form), safety checks 1–13,
+//            LOTO / isolation, gas test log, persons on the job, declaration,
+//            "Very Important" notes
 //   back   — precautions checklist: block A always + one block per type ticked
+// The wording comes from the definition the server sends (the final form for a
+// new permit), so this file holds no check or checklist text of its own.
 //
 // Two modes, one form:
 //   digital  the receiver fills it in and signs the declaration; the issuer
@@ -33,11 +37,14 @@ import { UserPicker } from "@/components/ui/user-picker";
 import { SimilarNames } from "@/components/ptw/similar-names";
 import { cn } from "@/lib/utils";
 import {
+  CHECKLIST_SIGNATURE_KEYS,
   LOW_CONFIDENCE,
   SECTION_LABEL,
   SIGNATURE_KEYS,
   STAGE_LABEL,
   applicableBlocks,
+  safetyChecksHint,
+  shiftLabel,
   gasApplies,
   hoursBetween,
   issuesBySection,
@@ -65,6 +72,9 @@ export type JslDraft = {
   location: string;
   workDescription: string;
   areaId: string | null;
+  /** Final form: the department / contractor company picked (or linked from the written name). */
+  departmentId: string | null;
+  contractorCompanyId: string | null;
   issuerId: string | null;
   areaInchargeId: string | null;
   // digital
@@ -84,12 +94,15 @@ type Patch = Partial<JslDraft>;
 const TOXIC_GASES = ["CO", "H2S", "SO2", "NH3", "CL2"];
 
 export function JslPermitForm({
-  def, mode, plantId, areas, draft, onChange, check, review, receiverName,
+  def, mode, plantId, areas, departments = [], contractors = [], draft, onChange, check, review, receiverName,
 }: {
   def: JslDefinition;
   mode: "digital" | "paper";
   plantId: string;
   areas: Option[];
+  /** The plant's departments and the registered contractor companies (final form's lines). */
+  departments?: Option[];
+  contractors?: Option[];
   draft: JslDraft;
   onChange: (patch: Patch) => void;
   check: CheckResult | null;
@@ -212,7 +225,7 @@ export function JslPermitForm({
             <RadioGroup value={rec.shift ?? ""} onValueChange={(v) => setRec("shift", { shift: v })} className="flex h-10 items-center gap-4" aria-label="Shift">
               {def.shifts.map((s) => (
                 <Label key={s} htmlFor={`shift-${s}`} className="flex items-center gap-1.5 text-sm font-normal">
-                  <RadioGroupItem id={`shift-${s}`} value={s} /> {s}
+                  <RadioGroupItem id={`shift-${s}`} value={s} /> {shiftLabel(def, s)}
                 </Label>
               ))}
             </RadioGroup>
@@ -228,6 +241,22 @@ export function JslPermitForm({
               <Input value={draft.location} maxLength={300} onChange={(e) => set("location", { location: e.target.value })} />
             </Flagged>
           </div>
+          {def.hasDepartment && (
+            <DepartmentField mode={mode} f={flag("department")} departments={departments}
+              text={rec.department ?? ""} linkedId={draft.departmentId}
+              onChange={(text, id) => {
+                touch("department");
+                onChange({ departmentId: id, record: { ...rec, department: text || null } });
+              }} />
+          )}
+          {def.hasContractor && (
+            <ContractorField f={flag("contractor")} contractors={contractors}
+              text={rec.contractorAgency ?? ""} linkedId={draft.contractorCompanyId}
+              onChange={(text, id) => {
+                touch("contractor");
+                onChange({ contractorCompanyId: id, record: { ...rec, contractorAgency: text || null } });
+              }} />
+          )}
           <div className="sm:col-span-2">
             <Flagged f={flag("workDescription")} label="Work description">
               <Textarea rows={3} value={draft.workDescription} maxLength={2000}
@@ -238,7 +267,7 @@ export function JslPermitForm({
       </Section>
 
       {/* ── safety checks ── */}
-      <Section title="Safety checks" hint="Yes / No / NA for every line. A No means the control is not in place, so the permit cannot be raised (line 11 excepted, with the requirement written)." issues={bySection.safetyChecks}>
+      <Section title="Safety checks" hint={safetyChecksHint(def)} issues={bySection.safetyChecks}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -305,7 +334,7 @@ export function JslPermitForm({
         onChange={(gasLog) => setRec("gasLog", { gasLog })} />
 
       {/* ── persons on the job ── */}
-      <PersonsSection def={def} plantId={plantId} persons={rec.persons}
+      <PersonsSection def={def} plantId={plantId} persons={rec.persons} paper={mode === "paper"}
         heightPass={rec.workTypes.some((w) => def.heightPassRequired.includes(w))}
         issues={bySection.persons} review={review} touched={touched}
         onChange={(persons) => setRec("persons", { persons })} />
@@ -332,6 +361,7 @@ export function JslPermitForm({
           </div>
           <p className="text-xs text-slate-500">
             After you sign, the permit goes to the Issuer, then the Area In-charge. You accept it at site once both have signed.
+            {def.signatoryDepartments ? " Each signer's department is recorded from their user account." : ""}
           </p>
           <Label className="flex items-start gap-2 text-sm font-normal">
             <Checkbox checked={draft.declarationAccepted} onChange={(e) => set("declaration", { declarationAccepted: e.target.checked })} className="mt-0.5" />
@@ -360,14 +390,22 @@ export function JslPermitForm({
           ))}
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Other precautions / remarks</Label>
+          <Label className="text-xs">{def.otherPrecautionsHeading ?? "Other precautions / remarks"}</Label>
           <Textarea rows={2} value={rec.otherPrecautions ?? ""} maxLength={2000}
             onChange={(e) => setRec("otherPrecautions", { otherPrecautions: e.target.value || null })} />
         </div>
+        {mode === "paper" && (
+          <Label className="flex items-center gap-2 text-sm font-normal">
+            <Checkbox checked={!!rec.allBlocksCompleted} aria-label={def.checklistCompletedLabel ?? "All applicable blocks completed"}
+              onChange={(e) => setRec("allBlocksCompleted", { allBlocksCompleted: e.target.checked })} />
+            {def.checklistCompletedLabel ?? "All applicable blocks completed"} (ticked on the paper)
+          </Label>
+        )}
       </Section>
 
       {mode === "paper" && <PaperClosure def={def} draft={draft} set={set} />}
 
+      <ImportantNotes def={def} />
       <EmergencyNote def={def} />
     </div>
   );
@@ -423,8 +461,9 @@ function LotoSection({ def, loto, required, issues, review, touched, onChange }:
   const readConf = review?.record.loto.rows;
   return (
     <Section
-      title="LOTO / isolation"
-      hint={required ? "List every isolation: control, lock number, tagged." : "List the isolations if the job needs any."}
+      title={def.lotoHeading ?? "LOTO / isolation"}
+      hint={(required ? "List every isolation: energy source / equipment, lock number, tagged." : "List the isolations if the job needs any.")
+        + (def.lotoSourceHint ? ` ${def.lotoSourceHint}.` : "")}
       issues={issues}
     >
       <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -443,7 +482,7 @@ function LotoSection({ def, loto, required, issues, review, touched, onChange }:
           <TableHeader>
             <TableRow>
               <TableHead className="w-40">Type</TableHead>
-              <TableHead>Control (equipment / point)</TableHead>
+              <TableHead>Energy source / service / equipment</TableHead>
               <TableHead className="w-28">Lock no.</TableHead>
               <TableHead className="w-24">Tagged</TableHead>
               <TableHead>Remarks</TableHead>
@@ -509,7 +548,7 @@ function GasSection({ def, rows, applies, hot, verdicts, issues, review, touched
   };
   return (
     <Section
-      title="Gas test / atmosphere log"
+      title={def.gasHeading ?? "Gas test / atmosphere log"}
       hint={applies === "required" ? `Required for ${hot ? "hot work" : "confined space entry"}: record the test taken before issue.`
         : applies === "prompted" ? "Excavation: record a gas test if gas is possible (a deep trench is a confined space)."
           : "Not required for the work ticked. Record readings if any were taken."}
@@ -585,10 +624,11 @@ function GasSection({ def, rows, applies, hot, verdicts, issues, review, touched
   );
 }
 
-function PersonsSection({ def, plantId, persons, heightPass, issues, review, touched, onChange }: {
-  def: JslDefinition; plantId: string; persons: JslRecord["persons"]; heightPass: boolean; issues?: Issue[];
+function PersonsSection({ def, plantId, persons, paper, heightPass, issues, review, touched, onChange }: {
+  def: JslDefinition; plantId: string; persons: JslRecord["persons"]; paper: boolean; heightPass: boolean; issues?: Issue[];
   review?: ScanReview | null; touched: Set<string>; onChange: (p: JslRecord["persons"]) => void;
 }) {
+  const fit = def.heightFitLabel ?? "Ht fit";
   const setRow = (i: number, patch: Partial<JslRecord["persons"][number]>) => onChange(persons.map((p, n) => (n === i ? { ...p, ...patch } : p)));
   const full = persons.length >= def.maxPersons;
   return (
@@ -600,7 +640,8 @@ function PersonsSection({ def, plantId, persons, heightPass, issues, review, tou
               <TableHead className="w-10">#</TableHead>
               <TableHead>Name</TableHead>
               <TableHead className="w-40">User account</TableHead>
-              <TableHead className="w-20 text-center">Ht fit</TableHead>
+              {paper && <TableHead className="w-20 text-center">Signed</TableHead>}
+              <TableHead className="w-24 text-center">{fit}</TableHead>
               <TableHead className="w-10" />
             </TableRow>
           </TableHeader>
@@ -628,8 +669,13 @@ function PersonsSection({ def, plantId, persons, heightPass, issues, review, tou
                       </div>
                     )}
                   </TableCell>
+                  {paper && (
+                    <TableCell className="text-center">
+                      <Checkbox checked={!!p.signed} aria-label={`Signed: ${p.name}`} onChange={(e) => setRow(i, { signed: e.target.checked })} />
+                    </TableCell>
+                  )}
                   <TableCell className="text-center">
-                    <Checkbox checked={p.htFit} aria-label={`Ht fit: ${p.name}`} onChange={(e) => setRow(i, { htFit: e.target.checked })} />
+                    <Checkbox checked={p.htFit} aria-label={`${fit}: ${p.name}`} onChange={(e) => setRow(i, { htFit: e.target.checked })} />
                   </TableCell>
                   <TableCell>
                     <Button type="button" variant="ghost" size="icon" aria-label="Remove person" onClick={() => onChange(persons.filter((_, n) => n !== i))}>
@@ -653,7 +699,7 @@ function PersonsSection({ def, plantId, persons, heightPass, issues, review, tou
           />
         </div>
         <Button type="button" size="sm" variant="outline" disabled={full}
-          onClick={() => onChange([...persons, { name: "", userId: null, htFit: false }])}>
+          onClick={() => onChange([...persons, paper ? { name: "", userId: null, htFit: false, signed: false } : { name: "", userId: null, htFit: false }])}>
           <Plus size={14} /> Add by name
         </Button>
       </div>
@@ -728,6 +774,7 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
     { key: "areaIncharge", label: "Area In-charge", value: draft.areaInchargeId, patch: (id: string | null) => ({ areaInchargeId: id }) },
   ] as const;
   const stage = paperStage(draft.signatures);
+  const deptCol = !!def.signatoryDepartments;
   const setSig = (k: string, patch: Partial<PaperSignature>) =>
     set(`sig.${k}`, {
       signatures: { ...draft.signatures, [k]: { ...(draft.signatures[k] ?? { signed: false, at: null, writtenName: null }), ...patch } },
@@ -762,6 +809,7 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
             <TableHead>Signature box</TableHead>
             <TableHead className="w-24 text-center">Signed</TableHead>
             <TableHead>Name written</TableHead>
+            {deptCol && <TableHead className="w-40">Department written</TableHead>}
             <TableHead className="w-52">Date & time written</TableHead>
           </TableRow>
         </TableHeader>
@@ -777,6 +825,10 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
                   <Checkbox checked={v.signed} aria-label={`${s.label} signed`} onChange={(e) => setSig(s.key, { signed: e.target.checked })} />
                 </TableCell>
                 <TableCell><Input value={v.writtenName ?? ""} maxLength={120} onChange={(e) => setSig(s.key, { writtenName: e.target.value || null })} /></TableCell>
+                {deptCol && (
+                  <TableCell><Input value={v.department ?? ""} maxLength={120} aria-label={`${s.label} department written`}
+                    onChange={(e) => setSig(s.key, { department: e.target.value || null })} /></TableCell>
+                )}
                 <TableCell><Input type="datetime-local" value={v.at ?? ""} onChange={(e) => setSig(s.key, { at: e.target.value || null })} /></TableCell>
               </TableRow>
             );
@@ -793,11 +845,28 @@ function PaperSignatures({ def, plantId, draft, review, touched, set }: {
                 </TableCell>
                 <TableCell><Input value={v.writtenName ?? ""} maxLength={120} aria-label="LOTO confirmation name written"
                   onChange={(e) => setSig("lotoConfirm", { writtenName: e.target.value || null })} /></TableCell>
+                {deptCol && <TableCell />}
                 <TableCell><Input type="datetime-local" value={v.at ?? ""} aria-label="LOTO confirmation date and time"
                   onChange={(e) => setSig("lotoConfirm", { at: e.target.value || null })} /></TableCell>
               </TableRow>
             );
           })()}
+          {/* Under the back side: who verified the checklist (name and signature, no time box on the paper). */}
+          {CHECKLIST_SIGNATURE_KEYS.map((s) => {
+            const v = draft.signatures[s.key] ?? { signed: false, at: null, writtenName: null };
+            return (
+              <TableRow key={s.key}>
+                <TableCell className="text-sm"><span className="text-slate-500">Checklist verified by · </span>{s.label}</TableCell>
+                <TableCell className="text-center">
+                  <Checkbox checked={v.signed} aria-label={`Checklist verified by ${s.label} signed`} onChange={(e) => setSig(s.key, { signed: e.target.checked })} />
+                </TableCell>
+                <TableCell><Input value={v.writtenName ?? ""} maxLength={120} aria-label={`Checklist verified by ${s.label} name written`}
+                  onChange={(e) => setSig(s.key, { writtenName: e.target.value || null })} /></TableCell>
+                {deptCol && <TableCell />}
+                <TableCell />
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
       {stage === "CLOSED" ? (
@@ -834,6 +903,7 @@ function PaperClosure({ def, draft, set }: { def: JslDefinition; draft: JslDraft
         </div>
       </Section>
       <Section title={def.handoverHeading} hint="Rows written on the paper. Extensions made in the tool are added on the permit page.">
+        <HandoverRules def={def} />
         {rows.length > 0 && (
           <Table>
             <TableHeader>
@@ -842,7 +912,9 @@ function PaperClosure({ def, draft, set }: { def: JslDefinition; draft: JslDraft
                 <TableHead>From</TableHead>
                 <TableHead>To</TableHead>
                 <TableHead>Receiver</TableHead>
+                <TableHead className="w-16 text-center">Signed</TableHead>
                 <TableHead>Issuer</TableHead>
+                <TableHead className="w-16 text-center">Signed</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -853,7 +925,13 @@ function PaperClosure({ def, draft, set }: { def: JslDefinition; draft: JslDraft
                   <TableCell><Input type="time" value={r.timeFrom ?? ""} onChange={(e) => setRow(i, { timeFrom: e.target.value || null })} /></TableCell>
                   <TableCell><Input type="time" value={r.timeTo ?? ""} onChange={(e) => setRow(i, { timeTo: e.target.value || null })} /></TableCell>
                   <TableCell><Input value={r.receiverName ?? ""} maxLength={120} onChange={(e) => setRow(i, { receiverName: e.target.value || null })} /></TableCell>
+                  <TableCell className="text-center">
+                    <Checkbox checked={!!r.receiverSigned} aria-label="Receiver signed" onChange={(e) => setRow(i, { receiverSigned: e.target.checked })} />
+                  </TableCell>
                   <TableCell><Input value={r.issuerName ?? ""} maxLength={120} onChange={(e) => setRow(i, { issuerName: e.target.value || null })} /></TableCell>
+                  <TableCell className="text-center">
+                    <Checkbox checked={!!r.issuerSigned} aria-label="Issuer signed" onChange={(e) => setRow(i, { issuerSigned: e.target.checked })} />
+                  </TableCell>
                   <TableCell>
                     <Button type="button" variant="ghost" size="icon" aria-label="Remove row" onClick={() => set("handover", { handover: rows.filter((_, n) => n !== i) })}>
                       <Trash2 size={14} />
@@ -865,11 +943,109 @@ function PaperClosure({ def, draft, set }: { def: JslDefinition; draft: JslDraft
           </Table>
         )}
         <Button type="button" size="sm" variant="outline"
-          onClick={() => set("handover", { handover: [...rows, { date: null, timeFrom: null, timeTo: null, receiverName: null, issuerName: null }] })}>
+          onClick={() => set("handover", { handover: [...rows, { date: null, timeFrom: null, timeTo: null, receiverName: null, issuerName: null, receiverSigned: false, issuerSigned: false }] })}>
           <Plus size={14} /> Add row
         </Button>
       </Section>
     </>
+  );
+}
+
+/** The six extension rules printed under PERMIT HANDOVER / EXTENSION (final form). */
+export function HandoverRules({ def }: { def: JslDefinition }) {
+  if (!def.handoverRules?.length) return null;
+  return (
+    <ol className="list-decimal space-y-0.5 rounded-md border border-slate-200 bg-slate-50 py-2 pl-7 pr-3 text-xs text-slate-600">
+      {def.handoverRules.map((r) => <li key={r}>{r}</li>)}
+    </ol>
+  );
+}
+
+/** "Very Important:" at the foot of the front (final form). */
+export function ImportantNotes({ def }: { def: JslDefinition }) {
+  if (!def.importantNotes?.length) return null;
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <div className="font-medium">Very important</div>
+      <ol className="mt-1 list-decimal space-y-1 pl-5 text-xs">
+        {def.importantNotes.map((n) => <li key={n}>{n}</li>)}
+      </ol>
+    </div>
+  );
+}
+
+/** "Department:-": picked from the plant's departments in the tool; on a paper permit, as
+ *  written (and linked to a department when the name matches one). */
+function DepartmentField({ mode, f, departments, text, linkedId, onChange }: {
+  mode: "digital" | "paper"; f?: ReviewField; departments: Option[]; text: string; linkedId: string | null;
+  onChange: (text: string, id: string | null) => void;
+}) {
+  const pick = (id: string) => {
+    const d = departments.find((x) => x.id === id);
+    onChange(d ? d.name : mode === "paper" ? text : "", d ? d.id : null);
+  };
+  if (mode === "digital" && departments.length > 0) {
+    return (
+      <div className="sm:col-span-2 sm:max-w-sm">
+        <Flagged f={f} label="Department">
+          <Select value={linkedId ?? ""} onValueChange={pick} aria-label="Department">
+            <SelectItem value="" disabled>Pick the department</SelectItem>
+            {departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+          </Select>
+        </Flagged>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+      <Flagged f={f} label={mode === "paper" ? "Department (as written on the permit)" : "Department"}>
+        <Input value={text} maxLength={120} aria-label="Department"
+          onChange={(e) => onChange(e.target.value, linkedId)} />
+      </Flagged>
+      {departments.length > 0 && (
+        <div className="space-y-1">
+          <Label className="text-xs">Linked department of the plant</Label>
+          <Select value={linkedId ?? ""} onValueChange={pick} aria-label="Linked department">
+            <SelectItem value="">Not linked</SelectItem>
+            {departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const OTHER_CONTRACTOR = "__other";
+
+/** "Contractor / Agency (if any):-": a registered contractor company, or any agency typed in. */
+function ContractorField({ f, contractors, text, linkedId, onChange }: {
+  f?: ReviewField; contractors: Option[]; text: string; linkedId: string | null;
+  onChange: (text: string, id: string | null) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  const value = linkedId ?? (text || typing ? OTHER_CONTRACTOR : "");
+  return (
+    <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+      <Flagged f={f} label="Contractor / Agency (if any)">
+        <Select value={value} aria-label="Contractor / Agency"
+          onValueChange={(v) => {
+            if (v === OTHER_CONTRACTOR) { setTyping(true); onChange(linkedId ? "" : text, null); return; }
+            setTyping(false);
+            const c = contractors.find((x) => x.id === v);
+            onChange(c ? c.name : "", c ? c.id : null);
+          }}>
+          <SelectItem value="">None (own employees)</SelectItem>
+          {contractors.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+          <SelectItem value={OTHER_CONTRACTOR}>Not in the list: type the name</SelectItem>
+        </Select>
+      </Flagged>
+      {value === OTHER_CONTRACTOR && (
+        <div className="space-y-1">
+          <Label className="text-xs">Contractor / agency name</Label>
+          <Input value={text} maxLength={160} aria-label="Contractor / agency name" onChange={(e) => onChange(e.target.value, null)} />
+        </div>
+      )}
+    </div>
   );
 }
 

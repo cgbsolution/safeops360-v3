@@ -19,8 +19,11 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { readApiError } from "@/lib/client-errors";
 import { cn } from "@/lib/utils";
-import { SIGNATURE_KEYS, SECTION_LABEL, issuesBySection, num, plantTimeText, type JslDefinition, type PermitFormView } from "@/lib/ptw/jsl-cwp";
-import { EmergencyNote } from "./jsl-permit-form";
+import {
+  CHECKLIST_SIGNATURE_KEYS, SIGNATURE_KEYS, SECTION_LABEL, issuesBySection, num, plantTimeText, shiftLabel,
+  type JslDefinition, type PermitFormView,
+} from "@/lib/ptw/jsl-cwp";
+import { EmergencyNote, HandoverRules, ImportantNotes } from "./jsl-permit-form";
 
 type View = Extract<PermitFormView, { format: string }>;
 
@@ -119,7 +122,9 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
           {view.paperSerialNo && <Badge className="border-slate-200 bg-white text-[10px] text-slate-700">Paper no. {view.paperSerialNo}</Badge>}
         </CardTitle>
         <CardDescription className="text-xs">
-          {def.header.organisation}{def.units.length > 0 ? ` · Unit ${r.unit ?? "—"}` : ""} · Shift {r.shift ?? "—"}
+          {def.header.organisation}{def.units.length > 0 ? ` · Unit ${r.unit ?? "—"}` : ""} · Shift {shiftLabel(def, r.shift)}
+          {def.hasDepartment ? ` · Department ${r.department ?? "—"}` : ""}
+          {def.hasContractor ? ` · Contractor / agency ${r.contractorAgency ?? "none"}` : ""}
           {view.digitisedBy ? ` · digitised by ${view.digitisedBy}` : ""}
         </CardDescription>
       </CardHeader>
@@ -178,11 +183,11 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
         </SubSection>
 
         {(r.loto.rows.length > 0 || r.loto.sheetAttached) && (
-          <SubSection title={`LOTO / isolation${r.loto.sheetAttached ? ` · sheet attached: ${r.loto.sheetAttached === "YES" ? "Yes" : "No"}` : ""}`}>
+          <SubSection title={`${def.lotoHeading ?? "LOTO / isolation"}${r.loto.sheetAttached ? ` · sheet attached: ${r.loto.sheetAttached === "YES" ? "Yes" : "No"}` : ""}`}>
             {r.loto.rows.length > 0 && (
               <Table>
                 <TableHeader>
-                  <TableRow><TableHead>Control</TableHead><TableHead>Lock no.</TableHead><TableHead>Tagged</TableHead><TableHead>Remarks</TableHead></TableRow>
+                  <TableRow><TableHead>{def.lotoHeading ? "Energy source / equipment" : "Control"}</TableHead><TableHead>Lock no.</TableHead><TableHead>Tagged</TableHead><TableHead>Remarks</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
                   {r.loto.rows.map((x, i) => (
@@ -206,7 +211,8 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
             <div className="flex flex-wrap gap-1.5">
               {r.persons.map((p, i) => (
                 <Badge key={i} className="border-slate-200 bg-white font-normal text-slate-700">
-                  {p.name}{p.htFit ? " · Ht fit" : ""}
+                  {p.name}{p.htFit ? ` · ${def.heightFitLabel ?? "Ht fit"}` : ""}
+                  {p.signed === true ? " · signed" : p.signed === false ? " · not signed" : ""}
                 </Badge>
               ))}
             </div>
@@ -216,15 +222,25 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
         <SubSection title="Signatures">
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Signatory</TableHead><TableHead>Name</TableHead><TableHead>When</TableHead><TableHead>How</TableHead></TableRow>
+              <TableRow>
+                <TableHead>Signatory</TableHead><TableHead>Name</TableHead>
+                {def.signatoryDepartments && <TableHead>Department</TableHead>}
+                <TableHead>When</TableHead><TableHead>How</TableHead>
+              </TableRow>
             </TableHeader>
             <TableBody>
-              {SIGNATURE_KEYS.map((s) => {
+              {[
+                ...SIGNATURE_KEYS.map((s) => ({ key: s.key, label: s.label, prefix: s.part === "closure" ? "Closure · " : "" })),
+                // "Checklist verified by" under the back side: shown once the paper had them signed.
+                ...CHECKLIST_SIGNATURE_KEYS.filter((s) => view.signatures[s.key])
+                  .map((s) => ({ key: s.key, label: s.label, prefix: "Checklist verified by · " })),
+              ].map((s) => {
                 const sig = view.signatures[s.key];
                 return (
                   <TableRow key={s.key}>
-                    <TableCell className="py-1.5"><span className="text-xs text-slate-500">{s.part === "closure" ? "Closure · " : ""}</span>{s.label}</TableCell>
+                    <TableCell className="py-1.5"><span className="text-xs text-slate-500">{s.prefix}</span>{s.label}</TableCell>
                     <TableCell className="py-1.5">{sig ? sig.name ?? sig.writtenName ?? "—" : <span className="text-slate-400">Not yet</span>}</TableCell>
+                    {def.signatoryDepartments && <TableCell className="py-1.5 text-xs">{sig?.department ?? ""}</TableCell>}
                     <TableCell className="py-1.5 text-xs">{sig ? when(sig.at) : ""}</TableCell>
                     <TableCell className="py-1.5 text-xs text-slate-600">
                       {sig ? (sig.source === "PAPER" ? "Signed on paper" : sig.hasImage ? "Signed in the tool" : "Approved in the tool") : ""}
@@ -252,6 +268,7 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
 
         {view.handover.length > 0 && (
           <SubSection title={def.handoverHeading}>
+            <HandoverRules def={def} />
             <Table>
               <TableHeader>
                 <TableRow><TableHead>Date</TableHead><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Receiver</TableHead><TableHead>Issuer</TableHead><TableHead /></TableRow>
@@ -262,8 +279,8 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
                     <TableCell>{h.date ?? "—"}</TableCell>
                     <TableCell>{h.timeFrom ?? "—"}</TableCell>
                     <TableCell>{h.timeTo ?? "—"}</TableCell>
-                    <TableCell>{h.receiverName ?? "—"}</TableCell>
-                    <TableCell>{h.issuerName ?? "—"}</TableCell>
+                    <TableCell>{h.receiverName ?? "—"}{h.source === "PAPER" && h.receiverSigned === false ? <span className="text-xs text-amber-700"> · not signed</span> : null}</TableCell>
+                    <TableCell>{h.issuerName ?? "—"}{h.source === "PAPER" && h.issuerSigned === false ? <span className="text-xs text-amber-700"> · not signed</span> : null}</TableCell>
                     <TableCell className="text-xs text-slate-500">{h.source === "PAPER" ? "On paper" : h.status ? h.status.toLowerCase() : ""}</TableCell>
                   </TableRow>
                 ))}
@@ -272,6 +289,7 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
           </SubSection>
         )}
 
+        <ImportantNotes def={def} />
         <EmergencyNote def={def} />
       </CardContent>
     </Card>
@@ -337,7 +355,13 @@ function BackSide({ def, view }: { def: JslDefinition; view: View }) {
           );
         })}
         {view.record.otherPrecautions && (
-          <div className="text-xs text-slate-600"><span className="font-medium">Other precautions:</span> {view.record.otherPrecautions}</div>
+          <div className="text-xs text-slate-600"><span className="font-medium">{def.otherPrecautionsHeading ?? "Other precautions"}:</span> {view.record.otherPrecautions}</div>
+        )}
+        {view.source === "PAPER_SCAN" && typeof view.record.allBlocksCompleted === "boolean" && (
+          <div className="text-xs text-slate-600">
+            <span className="font-medium">{def.checklistCompletedLabel ?? "All applicable blocks completed"}:</span>{" "}
+            {view.record.allBlocksCompleted ? "ticked on the paper" : "not ticked on the paper"}
+          </div>
         )}
       </div>
     </SubSection>
@@ -387,7 +411,7 @@ function GasLog({ permitId, def, view, canAdd }: { permitId: string; def: JslDef
   }
 
   return (
-    <SubSection title="Gas test / atmosphere log">
+    <SubSection title={def.gasHeading ?? "Gas test / atmosphere log"}>
       {rows.length === 0 ? <div className="text-slate-500">No readings recorded.</div> : (
         <Table>
           <TableHeader>

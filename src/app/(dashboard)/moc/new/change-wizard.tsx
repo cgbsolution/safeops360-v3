@@ -413,9 +413,16 @@ function ChipInput({ label, placeholder, items, setItems }: { label: string; pla
 
 // ── Risk matrix picker (likelihood × severity → band) ───────────────────────
 function RiskMatrixPicker({ label, value, onChange }: { label: string; value: Matrix; onChange: (m: Matrix) => void }) {
-  const likelihood = value?.likelihood ?? 0;
-  const severity = value?.severity ?? 0;
+  // The half-picked pair lives here: the parent only holds a complete rating
+  // (or null), so reading L/S back from `value` dropped the first click.
+  const [pick, setPick] = useState({ l: value?.likelihood ?? 0, s: value?.severity ?? 0 });
+  useEffect(() => {
+    if (value) setPick({ l: value.likelihood, s: value.severity });
+  }, [value]);
+  const likelihood = pick.l;
+  const severity = pick.s;
   function set(l: number, s: number) {
+    setPick({ l, s });
     if (l === 0 || s === 0) {
       onChange(null);
       return;
@@ -428,11 +435,13 @@ function RiskMatrixPicker({ label, value, onChange }: { label: string; value: Ma
     <div className="rounded-lg border border-slate-200 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h4 className="text-sm font-semibold text-slate-800">{label}</h4>
-        {value && (
+        {value ? (
           <span className={cn("rounded border px-2 py-0.5 text-xs font-medium capitalize", RISK_CHIP[band ?? ""] ?? "")}>
             {band} · {value.score}
           </span>
-        )}
+        ) : likelihood || severity ? (
+          <span className="text-xs text-slate-500">Pick {likelihood ? "a severity" : "a likelihood"} to score</span>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>

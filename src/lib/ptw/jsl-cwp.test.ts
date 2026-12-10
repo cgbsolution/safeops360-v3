@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLOSURE_ITEMS_FALLBACK, applicableBlocks, closedPaperMessage, closureMissing, closureOnPaper, gasApplies, hoursBetween, issuesBySection, num, paperStage,
-  plantTimeText, sameSerial, toLocalInput,
+  CHECKLIST_SIGNATURE_KEYS, CLOSURE_ITEMS_FALLBACK, applicableBlocks, closedPaperMessage, closureMissing, closureOnPaper, gasApplies, hoursBetween,
+  issuesBySection, num, paperStage, plantTimeText, safetyChecksHint, sameSerial, shiftLabel, toLocalInput,
 } from "./jsl-cwp";
 
 const sig = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, { signed: true }]));
@@ -121,7 +121,7 @@ test("closureMissing: NA only where the paper allows it, LOTO not when there are
   const na = { ...allDone(), GUARDS_REINSTATED: "NA" as const, LOTO_REMOVED: "NA" as const };
   assert.deepEqual(closureMissing(ALL_SIGS, na, CLOSURE_ITEMS_FALLBACK, false), []);
   assert.deepEqual(closureMissing(ALL_SIGS, na, CLOSURE_ITEMS_FALLBACK, true),
-    ["LOTO removed / re-energised by authorised person (cannot be NA when the permit has isolations)"]);
+    ["LOTO removed (cannot be NA when the permit has isolations)"]);
   assert.deepEqual(closureMissing(ALL_SIGS, { ...allDone(), HOUSEKEEPING: "NA" }, CLOSURE_ITEMS_FALLBACK, false),
     ["Housekeeping done (cannot be NA)"]);
 });
@@ -133,4 +133,25 @@ test("sameSerial ignores case, outer spaces and leading zeros, like the server",
   assert.ok(!sameSerial("0459", "0458"));
   assert.ok(!sameSerial("", "0458"));
   assert.ok(!sameSerial(null, null));
+});
+
+test("shiftLabel: the final form's General shift, the server's labels first", () => {
+  assert.equal(shiftLabel({ shiftLabels: { GENERAL: "General", A: "A" } }, "GENERAL"), "General");
+  assert.equal(shiftLabel({}, "GENERAL"), "General");
+  assert.equal(shiftLabel({}, "B"), "B");
+  assert.equal(shiftLabel({}, null), "—");
+});
+
+test("safetyChecksHint names only the lines the paper lets be No", () => {
+  const line = (no: number, noAllowed = false) => ({ code: `S${no}`, no, text: "", noAllowed });
+  // final form: no line may be No
+  assert.equal(safetyChecksHint({ safetyChecks: [line(1), line(11), line(13)] as never }),
+    "Yes / No / NA for every line. A No means the control is not in place, so the permit cannot be raised.");
+  // the draft: line 11 (legal requirements) may be No
+  assert.match(safetyChecksHint({ safetyChecks: [line(1), line(11, true)] as never }), /\(line 11 excepted, with the requirement written\)\.$/);
+});
+
+test("checklist verified-by boxes match the final form's four signatories", () => {
+  assert.deepEqual(CHECKLIST_SIGNATURE_KEYS.map((s) => s.key),
+    ["checklistReceiver", "checklistIssuer", "checklistAreaIncharge", "checklistGasTester"]);
 });
