@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { readApiError } from "@/lib/client-errors";
 import { RaiseImpairmentDialog } from "./raise-impairment-dialog";
-import { APP_TIME_ZONE } from "@/lib/utils";
+import { APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 
 type Row = {
   id: string;
@@ -50,10 +50,10 @@ const STATUS_STYLE: Record<Row["status"], string> = {
 };
 const RESTORE_STYLE = { on_track: "text-emerald-700", due_soon: "text-amber-700", overdue: "text-rose-700 font-semibold" };
 const RESTORE_LABEL = { on_track: "On track", due_soon: "Due soon", overdue: "Overdue" };
-const fmt = (s: string | null) => (s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }) : "—");
+const fmt = (s: string | null) => (s ? parseApiDate(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }) : "—");
 
 function localInput(s: string | null) {
-  const d = s ? new Date(s) : new Date();
+  const d = s ? parseApiDate(s) : new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 

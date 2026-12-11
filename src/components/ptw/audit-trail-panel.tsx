@@ -16,7 +16,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, parseApiDate } from "@/lib/utils";
 
 type Approval = {
   id: string;
@@ -94,27 +94,27 @@ export function AuditTrailPanel({
 
   for (const w of workflowHistory) {
     events.push({
-      ts: new Date(w.performedAt).getTime(),
+      ts: parseApiDate(w.performedAt).getTime(),
       kind: "WORKFLOW",
       payload: w,
     });
   }
   for (const a of approvals) {
     events.push({
-      ts: new Date(a.decidedAt).getTime(),
+      ts: parseApiDate(a.decidedAt).getTime(),
       kind: "APPROVAL",
       payload: a,
     });
   }
   for (const s of suspensions) {
     events.push({
-      ts: new Date(s.suspendedAt).getTime(),
+      ts: parseApiDate(s.suspendedAt).getTime(),
       kind: "SUSPENSION",
       payload: s,
     });
     if (s.resumedAt) {
       events.push({
-        ts: new Date(s.resumedAt).getTime(),
+        ts: parseApiDate(s.resumedAt).getTime(),
         kind: "RESUME",
         payload: s,
       });
@@ -122,14 +122,14 @@ export function AuditTrailPanel({
   }
   for (const e of extensions) {
     events.push({
-      ts: new Date(e.requestedAt).getTime(),
+      ts: parseApiDate(e.requestedAt).getTime(),
       kind: "EXTENSION",
       payload: e,
     });
   }
   for (const g of gasReadings) {
     events.push({
-      ts: new Date(g.recordedAt).getTime(),
+      ts: parseApiDate(g.recordedAt).getTime(),
       kind: "GAS_READING",
       payload: g,
     });
@@ -238,7 +238,7 @@ function EventRow({ kind, payload }: { kind: Event["kind"]; payload: any }) {
               {w.action}
             </Badge>
             <span className="text-[11px] text-slate-500">
-              {w.performedBy?.name ?? "—"} · {formatDateTime(new Date(w.performedAt))}
+              {w.performedBy?.name ?? "—"} · {formatDateTime(parseApiDate(w.performedAt))}
             </span>
           </div>
           {w.comments && (
@@ -265,7 +265,7 @@ function EventRow({ kind, payload }: { kind: Event["kind"]; payload: any }) {
               {a.decision}
             </Badge>
             <span className="text-[11px] text-slate-500">
-              {a.approver?.name ?? "—"} · {formatDateTime(new Date(a.decidedAt))}
+              {a.approver?.name ?? "—"} · {formatDateTime(parseApiDate(a.decidedAt))}
             </span>
           </div>
           {a.comments && (
@@ -297,7 +297,7 @@ function EventRow({ kind, payload }: { kind: Event["kind"]; payload: any }) {
               </Badge>
             )}
             <span className="text-[11px] text-slate-500">
-              {s.suspendedBy?.name ?? "—"} · {formatDateTime(new Date(s.suspendedAt))}
+              {s.suspendedBy?.name ?? "—"} · {formatDateTime(parseApiDate(s.suspendedAt))}
             </span>
           </div>
           {s.reasonDetail && (
@@ -313,7 +313,7 @@ function EventRow({ kind, payload }: { kind: Event["kind"]; payload: any }) {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-medium">Resumed</span>
             <span className="text-[11px] text-slate-500">
-              {s.resumedBy?.name ?? "—"} · {s.resumedAt && formatDateTime(new Date(s.resumedAt))}
+              {s.resumedBy?.name ?? "—"} · {s.resumedAt && formatDateTime(parseApiDate(s.resumedAt))}
             </span>
           </div>
           {s.resumptionConditions && (
@@ -343,11 +343,11 @@ function EventRow({ kind, payload }: { kind: Event["kind"]; payload: any }) {
               {e.status}
             </Badge>
             <span className="text-[11px] text-slate-500">
-              {e.requestedBy?.name ?? "—"} · {formatDateTime(new Date(e.requestedAt))}
+              {e.requestedBy?.name ?? "—"} · {formatDateTime(parseApiDate(e.requestedAt))}
             </span>
           </div>
           <div className="text-xs text-slate-600 mt-0.5">
-            New validity: {formatDateTime(new Date(e.newValidTo))}
+            New validity: {formatDateTime(parseApiDate(e.newValidTo))}
           </div>
           <div className="text-xs text-slate-600 mt-0.5">{e.reason}</div>
           {e.approverComments && (
@@ -374,7 +374,7 @@ function EventRow({ kind, payload }: { kind: Event["kind"]; payload: any }) {
               </Badge>
             )}
             <span className="text-[11px] text-slate-500">
-              {g.recordedBy?.name ?? "—"} · {formatDateTime(new Date(g.recordedAt))}
+              {g.recordedBy?.name ?? "—"} · {formatDateTime(parseApiDate(g.recordedAt))}
             </span>
           </div>
           {readings.length > 0 && (
@@ -424,7 +424,7 @@ export function ApprovalsCard({ approvals }: { approvals: Approval[] }) {
             <div>
               <div className="font-medium">{a.step.replace(/_/g, " ")}</div>
               <div className="text-slate-500">
-                {a.approver?.name ?? "—"} · {formatDateTime(new Date(a.decidedAt))}
+                {a.approver?.name ?? "—"} · {formatDateTime(parseApiDate(a.decidedAt))}
               </div>
               {a.comments && (
                 <div className="mt-1 whitespace-pre-wrap text-slate-700">{a.comments}</div>

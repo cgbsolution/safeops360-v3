@@ -5,7 +5,7 @@ import { AlertCircle, Ban, CheckCircle2, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fmtClock, typeInfo, type ZoneGuidance } from "@/lib/ptw/ops";
 import { CcError, CcSkeleton } from "./panel";
-import { APP_TIME_ZONE } from "@/lib/utils";
+import { APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 
 export type GuidanceFetcher = (areaId: string) => Promise<ZoneGuidance>;
 
@@ -49,7 +49,7 @@ export function ZoneGuidanceStrip({ areaId, fetcher, refreshKey }: { areaId: str
             <h3 className="text-sm font-semibold text-slate-900">Site guidance · {current.areaName}</h3>
             <span className="text-xs text-slate-500">
               {current.areaOwner ? `Area owner: ${current.areaOwner}` : "No area owner set"}
-              {current.updatedAt ? ` · updated ${new Date(current.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: APP_TIME_ZONE })}` : ""}
+              {current.updatedAt ? ` · updated ${parseApiDate(current.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: APP_TIME_ZONE })}` : ""}
             </span>
           </div>
 

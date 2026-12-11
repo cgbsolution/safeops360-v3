@@ -40,7 +40,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { readApiError } from "@/lib/client-errors";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, parseApiDate } from "@/lib/utils";
 import {
   EvidenceCapture,
   evidenceComplete,
@@ -374,7 +374,7 @@ function WorkCompletedSection({
         {declared ? (
           <div className="text-sm space-y-1">
             <div className="text-slate-700">
-              Declared at <span className="font-medium">{formatDateTime(new Date(declaredAt!))}</span>
+              Declared at <span className="font-medium">{formatDateTime(parseApiDate(declaredAt!))}</span>
             </div>
             {notes && <div className="text-xs text-slate-600 mt-1 whitespace-pre-wrap">{notes}</div>}
           </div>
@@ -714,7 +714,7 @@ function WithdrawnSummary({
         {withdrawnAt && (
           <div className="text-slate-700">
             Closed at{" "}
-            <span className="font-medium">{formatDateTime(new Date(withdrawnAt))}</span>
+            <span className="font-medium">{formatDateTime(parseApiDate(withdrawnAt))}</span>
           </div>
         )}
         {reason && <div className="text-xs text-slate-600 whitespace-pre-wrap">{reason}</div>}
@@ -827,7 +827,7 @@ function HandbackSection({
         )}
         {declared && verified && (
           <div className="text-sm">
-            Inspected at <span className="font-medium">{formatDateTime(new Date(siteVerifiedAt!))}</span>
+            Inspected at <span className="font-medium">{formatDateTime(parseApiDate(siteVerifiedAt!))}</span>
             {checklist && typeof checklist === "object" && (
               <ul className="mt-2 space-y-0.5">
                 {Object.entries(checklist as Record<string, boolean>).map(([k, v]) => (
@@ -943,7 +943,7 @@ function ClosureSummary({
       <CardContent className="space-y-2">
         {closedAt && (
           <div className="text-sm">
-            Closed at <span className="font-medium">{formatDateTime(new Date(closedAt))}</span>
+            Closed at <span className="font-medium">{formatDateTime(parseApiDate(closedAt))}</span>
           </div>
         )}
         {closingRemark && (

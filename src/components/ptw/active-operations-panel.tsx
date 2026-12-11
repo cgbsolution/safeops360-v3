@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { UserPicker } from "@/components/ui/user-picker";
 import { readApiError } from "@/lib/client-errors";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, parseApiDate } from "@/lib/utils";
 import {
   EvidenceCapture,
   evidenceComplete,
@@ -129,7 +129,7 @@ export function ActiveOperationsPanel({
 // ─── Validity countdown ───────────────────────────────────────────────
 
 function ValidityCountdown({ validTo, status }: { validTo: string | Date; status: string }) {
-  const target = new Date(validTo).getTime();
+  const target = parseApiDate(validTo).getTime();
   // No clock until mounted: the server render and the first browser render must
   // match (a ticking value read on both sides never does).
   const [now, setNow] = useState<number | null>(null);
@@ -194,7 +194,7 @@ function ValidityCountdown({ validTo, status }: { validTo: string | Date; status
         <div className="text-right">
           <div className="text-[11px] text-slate-500">Valid till</div>
           <div className="text-sm font-medium text-slate-800">
-            {formatDateTime(new Date(validTo))}
+            {formatDateTime(parseApiDate(validTo))}
           </div>
           {status === "SUSPENDED" && (
             <Badge className="bg-amber-100 text-amber-800 border-amber-200 mt-1 text-[10px]">
@@ -226,7 +226,7 @@ function GasTestSection({ permitId, active }: { permitId: string; active: boolea
     reload();
   }, [permitId]);
 
-  const refreshDue = status?.refreshDueBy ? new Date(status.refreshDueBy).getTime() : null;
+  const refreshDue = status?.refreshDueBy ? parseApiDate(status.refreshDueBy).getTime() : null;
   const overdue = refreshDue !== null && refreshDue < Date.now();
 
   async function submit() {
@@ -286,7 +286,7 @@ function GasTestSection({ permitId, active }: { permitId: string; active: boolea
             <div className="text-[10px] uppercase text-slate-500">Last reading</div>
             <div className="font-medium">
               {status.lastReadingAt
-                ? formatDateTime(new Date(status.lastReadingAt))
+                ? formatDateTime(parseApiDate(status.lastReadingAt))
                 : "— none yet —"}
             </div>
           </div>
@@ -299,7 +299,7 @@ function GasTestSection({ permitId, active }: { permitId: string; active: boolea
             <div className="text-[10px] uppercase text-slate-500">Next due</div>
             <div className="font-medium">
               {status.refreshDueBy
-                ? formatDateTime(new Date(status.refreshDueBy))
+                ? formatDateTime(parseApiDate(status.refreshDueBy))
                 : "—"}
             </div>
             {overdue && (
@@ -475,7 +475,7 @@ function ExtensionSection({
           <Clock size={16} /> Extensions
         </CardTitle>
         <CardDescription className="text-xs">
-          Current validity ends {formatDateTime(new Date(validTo))}.
+          Current validity ends {formatDateTime(parseApiDate(validTo))}.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -488,7 +488,7 @@ function ExtensionSection({
               >
                 <div>
                   <div className="font-medium">
-                    Until {formatDateTime(new Date(e.newValidTo))}
+                    Until {formatDateTime(parseApiDate(e.newValidTo))}
                   </div>
                   <div className="text-slate-600 truncate max-w-md">{e.reason}</div>
                 </div>

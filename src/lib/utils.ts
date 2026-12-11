@@ -25,7 +25,8 @@ export const APP_TIME_ZONE = process.env.NEXT_PUBLIC_APP_TIMEZONE || "Asia/Kolka
  * date-time with no offset ("2026-11-30T12:14:00") is UTC — `new Date()` would
  * read it as browser-local time and show it 5 h 30 min early in IST.
  */
-export function parseApiDate(iso: string): Date {
+export function parseApiDate(iso: string | Date): Date {
+  if (iso instanceof Date) return iso;
   return new Date(/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(iso) ? `${iso}Z` : iso);
 }
 

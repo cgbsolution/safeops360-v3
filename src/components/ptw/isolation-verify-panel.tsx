@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { readApiError } from "@/lib/client-errors";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, parseApiDate } from "@/lib/utils";
 import {
   EvidenceCapture,
   evidenceComplete,
@@ -197,7 +197,7 @@ export function EvidenceTimelineCard({
             <li key={ev.id} className="rounded-md border border-slate-200 bg-white p-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-800">{label[ev.action] ?? ev.action}</span>
-                <span className="text-slate-500">{formatDateTime(new Date(ev.capturedAt))}</span>
+                <span className="text-slate-500">{formatDateTime(parseApiDate(ev.capturedAt))}</span>
               </div>
               <div className="mt-1 text-slate-600">
                 {ev.actorName ?? "—"}

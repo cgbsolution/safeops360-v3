@@ -11,10 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { readApiError } from "@/lib/client-errors";
-import { APP_TIME_ZONE } from "@/lib/utils";
+import { APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 
 type Tok = { id: string; label: string; createdAt: string; revokedAt: string | null; lastSeenAt: string | null };
-const fmt = (s: string | null) => (s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }) : "never");
+const fmt = (s: string | null) => (s ? parseApiDate(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }) : "never");
 
 export function KioskTokens({ plantId }: { plantId: string | null }) {
   const [rows, setRows] = useState<Tok[] | null>(null);
