@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CHECKLIST_SIGNATURE_KEYS, CLOSURE_ITEMS_FALLBACK, applicableBlocks, closedPaperMessage, closureMissing, closureOnPaper, gasApplies, hoursBetween,
+  CHECKLIST_SIGNATURE_KEYS, CLOSURE_ITEMS_FALLBACK, applicableBlocks, closedPaperNotice, closureMissing, closureOnPaper, gasApplies, hoursBetween,
   issuesBySection, num, paperStage, plantTimeText, safetyChecksHint, sameSerial, shiftLabel, toLocalInput,
 } from "./jsl-cwp";
 
@@ -27,19 +27,20 @@ test("paperStage mirrors the server mapping", () => {
   for (const [keys, want] of cases) assert.equal(paperStage(sig(...keys)), want, keys.join(","));
 });
 
-test("a closed paper is named and refused like on the server", () => {
+test("a closed paper is named and goes straight to Closed, late submitted", () => {
   // Permit 0465: closure signed and dated on the paper.
   const s = { ...sig("receiver", "issuer", "areaIncharge"),
     closureReceiver: { signed: true, at: "2026-12-08T12:45" }, closureIssuer: { signed: true, at: "2026-12-08T12:50" },
     closureAreaIncharge: { signed: true, at: "2026-12-08T12:55" } };
-  const msg = closedPaperMessage(s);
-  assert.ok(msg && msg.includes("already closed") && msg.includes("Permit Issuer (2026-12-08 12:50)"));
+  const msg = closedPaperNotice(s);
+  assert.ok(msg && msg.includes("recorded directly as Closed") && msg.includes("Late submitted") && msg.includes("Permit Issuer (2026-12-08 12:50)"));
+  assert.equal(paperStage(s), "CLOSED");
   // A date written in a closure box is the closure even with the tick missed.
   assert.deepEqual(closureOnPaper({ closureAreaIncharge: { signed: false, at: "2026-12-08T13:05" } }), ["Area In-charge (2026-12-08 13:05)"]);
   // Open papers: nothing, a blank date.
-  assert.equal(closedPaperMessage({}), null);
-  assert.equal(closedPaperMessage({ closureReceiver: { signed: false, at: null } }), null);
-  assert.equal(closedPaperMessage({ closureReceiver: { signed: false, at: "  " } }), null);
+  assert.equal(closedPaperNotice({}), null);
+  assert.equal(closedPaperNotice({ closureReceiver: { signed: false, at: null } }), null);
+  assert.equal(closedPaperNotice({ closureReceiver: { signed: false, at: "  " } }), null);
 });
 
 const def = {

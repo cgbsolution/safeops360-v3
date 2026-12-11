@@ -16,6 +16,8 @@ import {
   shiftForTime,
   restoreLine,
   sortExceptions,
+  groupAreas,
+  zoneForArea,
 } from "./ops";
 
 test("zero-baseline delta renders an em dash, never −100%", () => {
@@ -117,4 +119,22 @@ test("formatDateTime reads a zone-less API time as UTC", async () => {
   assert.match(formatDateTime("2026-12-11T06:30:00.221000"), /12:00/);
   assert.match(formatDateTime(new Date("2026-12-11T06:30:00Z")), /12:00/);
   assert.match(formatDate("2026-12-11T20:00:00"), /12 Dec 2026/);
+});
+
+test("groupAreas puts 'Main location / Area' names under their main location", () => {
+  const g = groupAreas([{ name: "SMS-2 / Caster" }, { name: "HRM / Steckel Mill" }, { name: "admin / Office" }, { name: "HRM / Finishing" }]);
+  assert.deepEqual(g?.map((x) => x.label), ["admin", "HRM", "SMS-2"]);
+  assert.deepEqual(g?.[1].items.map((a) => a.name), ["HRM / Steckel Mill", "HRM / Finishing"]);
+  // Any area without a main location, or only one main location: a flat list.
+  assert.equal(groupAreas([{ name: "HRM / Steckel Mill" }, { name: "Workshop" }]), null);
+  assert.equal(groupAreas([{ name: "HRM / A" }, { name: "HRM / B" }]), null);
+  assert.equal(groupAreas([]), null);
+});
+
+test("zoneForArea selects the area's own tile, else the main location holding it", () => {
+  const zones = [{ id: "loc:HRM", areaIds: ["a1", "a2"] }, { id: "loc:none", areaIds: [] }, { id: "z9" }];
+  assert.equal(zoneForArea(zones, "a2"), "loc:HRM");
+  assert.equal(zoneForArea(zones, "z9"), "z9");
+  assert.equal(zoneForArea(zones, "zz"), null);
+  assert.equal(zoneForArea(zones, null), null);
 });

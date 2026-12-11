@@ -15,12 +15,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePolling } from "@/hooks/use-polling";
 import { readApiError } from "@/lib/client-errors";
-import { defaultZone, filterQuery, type ControlCenterPayload, type OpsException, type RangeKey, type ZoneGuidance } from "@/lib/ptw/ops";
+import { defaultZone, filterQuery, zoneForArea, type ControlCenterPayload, type OpsException, type RangeKey, type ZoneGuidance } from "@/lib/ptw/ops";
 import { HeaderBar, LiveClock, type Filters } from "./header-bar";
 import { ShiftBrief } from "./shift-brief";
 import { KpiBand } from "./kpi-band";
 import { SiteMap } from "./site-map";
-import { ZoneGuidanceStrip } from "./zone-guidance";
+import { LocationPermits, ZoneGuidanceStrip } from "./zone-guidance";
 import { ExceptionsList } from "./exceptions-list";
 import { ImpairmentsPanel } from "./impairments-panel";
 import { Pipeline } from "./pipeline";
@@ -85,17 +85,20 @@ export function PtwControlCenter({
     [filters, sp, pathname, router]
   );
 
-  // Selected zone: first impaired zone, else the first; reset if it vanishes.
+  // Selected zone: the filtered area's tile (or the main location holding it), else the first
+  // impaired zone, else one with work; reset if it vanishes.
   const [zone, setZone] = useState<string | null>(null);
   useEffect(() => {
     if (!d) return;
     const ids = d.map.zones.map((z) => z.id);
-    if (filters.area && ids.includes(filters.area)) {
-      setZone((z) => (z && ids.includes(z) && z === filters.area ? z : filters.area));
+    const want = zoneForArea(d.map.zones, filters.area);
+    if (want) {
+      setZone((z) => (z && ids.includes(z) && z === want ? z : want));
       return;
     }
     setZone((z) => (z && ids.includes(z) ? z : defaultZone(d.map.zones)));
   }, [d, filters.area]);
+  const zoneTile = d?.map.zones.find((z) => z.id === zone) ?? null;
 
   const fetchGuidance = useCallback(
     async (areaId: string): Promise<ZoneGuidance> => {
@@ -144,7 +147,11 @@ export function PtwControlCenter({
   const mapBlock = (
     <div className="min-w-0" style={{ flex: "999 1 640px" }}>
       <SiteMap data={d} loading={loading} error={err} selected={zone} onSelect={setZone} onOpenPermit={setDrawer} />
-      <ZoneGuidanceStrip areaId={zone} fetcher={fetchGuidance} refreshKey={guidanceKey} />
+      {zoneTile?.kind ? (
+        <LocationPermits zone={zoneTile} pins={(d?.map.pins ?? []).filter((p) => p.areaId === zoneTile.id)} onOpenPermit={setDrawer} />
+      ) : (
+        <ZoneGuidanceStrip areaId={zone} fetcher={fetchGuidance} refreshKey={guidanceKey} />
+      )}
     </div>
   );
 

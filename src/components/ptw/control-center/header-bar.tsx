@@ -8,9 +8,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Monitor, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectItem } from "@/components/ui/select";
+import { Select, SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { fmtAgo, fmtClock, type ControlCenterPayload, type RangeKey } from "@/lib/ptw/ops";
+import { fmtAgo, fmtClock, groupAreas, type ControlCenterPayload, type RangeKey } from "@/lib/ptw/ops";
 
 export type Filters = { plant: string | null; area: string | null; shift: string | null; range: RangeKey };
 
@@ -79,6 +79,7 @@ export function HeaderBar({
 }) {
   const shifts = data?.shifts ?? [];
   const activeShift = filters.range === "shift" ? filters.shift ?? data?.filters.shift ?? null : null;
+  const areaGroups = groupAreas(data?.areas ?? []);
   return (
     <div className="flex flex-wrap items-center gap-2">
       {plants.length > 1 && (
@@ -123,7 +124,14 @@ export function HeaderBar({
       </Select>
       <Select aria-label="Area" className="h-9 w-52" value={filters.area ?? ""} onValueChange={(v) => onChange({ area: v || null })}>
         <SelectItem value="">All areas</SelectItem>
-        {(data?.areas ?? []).map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+        {areaGroups
+          ? areaGroups.map((g) => (
+              <SelectGroup key={g.label}>
+                <SelectLabel>{g.label}</SelectLabel>
+                {g.items.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+              </SelectGroup>
+            ))
+          : (data?.areas ?? []).map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
       </Select>
       <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading}>
         <RefreshCw size={14} className={cn("mr-1.5", loading && "animate-spin")} /> Refresh

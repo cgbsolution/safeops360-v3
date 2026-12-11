@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Ban, CheckCircle2, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { fmtClock, typeInfo, type ZoneGuidance } from "@/lib/ptw/ops";
+import { Button } from "@/components/ui/button";
+import { fmtClock, typeInfo, type OpsPin, type OpsZone, type ZoneGuidance } from "@/lib/ptw/ops";
 import { CcError, CcSkeleton } from "./panel";
 import { APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 
@@ -14,6 +15,63 @@ const STATE = {
   conditional: { label: "Conditional", cls: "text-amber-700", Icon: AlertCircle },
   blocked: { label: "Blocked", cls: "text-rose-700", Icon: Ban },
 } as const;
+
+const STATUS_LABEL: Record<string, string> = { ACTIVE: "Active", ISSUED: "Issued", SUSPENDED: "Suspended" };
+
+/** A main-location tile (or "Location not specified") selected on the map: the permits on
+ *  site there, each opening the permit. Site guidance is kept per area, not per location. */
+export function LocationPermits({ zone, pins, onOpenPermit }: { zone: OpsZone; pins: OpsPin[]; onOpenPermit: (permitId: string) => void }) {
+  const none = zone.kind === "none";
+  const n = zone.areaIds?.length ?? 0;
+  return (
+    <section aria-label={`Permits in ${zone.name}`} aria-live="polite" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-900">{none ? zone.name : `Main location · ${zone.name}`}</h3>
+        <span className="text-xs text-slate-500">
+          {none ? "Permits whose written location matches no area of the plant" : `${n} area${n === 1 ? "" : "s"}`}
+        </span>
+      </div>
+      {pins.length === 0 ? (
+        <p className="text-sm text-slate-500">No permits on site here now.</p>
+      ) : (
+        <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
+          {pins.map((p) => {
+            const info = typeInfo(p.type);
+            const where = p.areaName ?? (p.location ? `Written: ${p.location}` : "No location written");
+            return (
+              <li key={p.permitId}>
+                <Button
+                  type="button"
+                  variant="bare"
+                  size="bare"
+                  onClick={() => onOpenPermit(p.permitId)}
+                  aria-label={`${p.number}, ${info.label}, ${where}. Open permit`}
+                  className="flex w-full items-center gap-3 whitespace-normal px-3 py-2 text-left hover:bg-slate-50"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-slate-900"
+                        style={{ background: info.color }} aria-hidden>
+                    {info.glyph}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-slate-900">{p.number} · {info.label}</span>
+                    <span className="block truncate text-xs text-slate-500">{where}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+                    {p.overdue ? (
+                      <Badge className="border-rose-200 bg-rose-50 text-rose-700">Overdue</Badge>
+                    ) : (
+                      <>{STATUS_LABEL[p.status] ?? p.status}{p.validTo ? ` · until ${fmtClock(p.validTo)}` : ""}</>
+                    )}
+                  </span>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 /** Guidance for the selected zone. Refetches when the zone changes and when the
  *  board refreshes (refreshKey), so a new impairment shows up without a click. */

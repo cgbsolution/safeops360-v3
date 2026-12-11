@@ -149,6 +149,8 @@ export type PermitFormView =
       scanWarnings: string[] | null;
       /** A paper permit closed by scanning the closed paper: who closed it, when. */
       closedFromPaper?: { by: string; byName: string; at: string; paperSerialNo: string | null; edited: string[] } | null;
+      /** Submitted after it was closed on paper: recorded directly as closed. */
+      lateSubmitted?: { by: string; byName: string; at: string } | null;
       /** A paper permit that is still open: it is closed by scanning the closed paper. */
       paperClosable?: boolean;
       createdAt: string | null;
@@ -307,7 +309,7 @@ export const STAGE_LABEL: Record<PaperStage, string> = {
   ACTIVE: "Active (issued on paper). Close it later by scanning the closed paper",
   WORK_COMPLETED: "Work completed (closure signed by the receiver on paper)",
   HANDBACK: "Handed back (closure signed by receiver and issuer on paper)",
-  CLOSED: "Already closed on paper: cannot be raised as a new permit",
+  CLOSED: "Closed on paper: recorded directly as closed (not opened) and tagged Late submitted",
 };
 
 const CLOSURE_BOXES = [
@@ -317,7 +319,7 @@ type SigLike = Record<string, { signed?: boolean; at?: string | null } | undefin
 
 /** Same rule as jsl_cwp.closure_on_paper on the server: the closure boxes signed or dated on
  *  the paper, as "Permit Issuer (2026-12-08 12:50)". Any one means the job is finished on
- *  paper, and such a paper cannot be raised as a new permit (client, 2026-12-08). */
+ *  paper: the paper was submitted late and is recorded directly as closed (client, 2026-12-11). */
 export function closureOnPaper(sig: SigLike): string[] {
   const out: string[] = [];
   for (const [key, label] of CLOSURE_BOXES) {
@@ -329,21 +331,20 @@ export function closureOnPaper(sig: SigLike): string[] {
   return out;
 }
 
-/** The server's jsl_cwp.closed_paper_issue message, or null when the paper is still open. */
-export function closedPaperMessage(sig: SigLike): string | null {
+/** What the scan screen tells someone uploading a closed paper (null when it is still open):
+ *  not an error, a notice that it goes straight to Closed, tagged Late submitted. */
+export function closedPaperNotice(sig: SigLike): string | null {
   const found = closureOnPaper(sig);
   if (!found.length) return null;
-  return "This paper permit is already closed: the closure is signed or dated on the paper ("
-    + found.join(", ") + "). A permit that is closed on paper cannot be raised in the system. "
-    + "Digitise a paper permit while the work is still open, then close it by scanning the closed "
-    + "paper on its permit page. If these closure boxes were read wrongly, untick them and clear "
-    + "their date and time.";
+  return "The closure is signed on this paper (" + found.join(", ") + "). The permit will not be opened: "
+    + "it is recorded directly as Closed with all the details on the paper, and tagged Late submitted. "
+    + "If the closure boxes were read wrongly, correct them under \u201cDeclaration and signatures on the paper\u201d.";
 }
 
 /** Same rule as jsl_cwp.paper_stage on the server (which decides; this only previews). A paper
  *  permit is run on paper and never goes through the approval steps in the tool: it starts
- *  Active (issued on paper). CLOSED = the closure is already signed or dated on the paper,
- *  which is refused as a new permit. */
+ *  Active (issued on paper). CLOSED = the closure is already signed or dated on the paper: it
+ *  is recorded directly as closed, tagged Late submitted. */
 export function paperStage(sig: SigLike): PaperStage {
   return closureOnPaper(sig).length ? "CLOSED" : "ACTIVE";
 }

@@ -29,7 +29,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectItem } from "@/components/ui/select";
+import { Select, SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
+import { groupAreas } from "@/lib/ptw/ops";
 import { SignatureField } from "@/components/ui/signature-pad";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
@@ -124,6 +125,7 @@ export function JslPermitForm({
     onChange(patch);
   };
   const flag = (key: string): ReviewField | undefined => (review && !touched.has(key) ? review.fields[key] : undefined);
+  const areaGroups = groupAreas(areas); // "HRM / Steckel Mill" under HRM
   const lowConf = (key: string, c: number | undefined) => !!review && !touched.has(key) && c !== undefined && c < LOW_CONFIDENCE;
 
   const blocks = useMemo(
@@ -231,9 +233,17 @@ export function JslPermitForm({
             </RadioGroup>
           </Flagged>
           <Flagged f={flag("area")} label="Area of the plant">
+            {/* A scanned paper whose location matches no area is filed under "Location not
+                specified" (no area); a permit raised here must name its area. */}
             <Select value={draft.areaId ?? ""} onValueChange={(v) => set("area", { areaId: v || null })} aria-label="Area">
-              <SelectItem value="" disabled>Pick the area</SelectItem>
-              {areas.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+              <SelectItem value="" disabled={mode !== "paper"}>{mode === "paper" ? "Location not specified" : "Pick the area"}</SelectItem>
+              {(areaGroups ?? []).map((g) => (
+                <SelectGroup key={g.label}>
+                  <SelectLabel>{g.label}</SelectLabel>
+                  {g.items.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                </SelectGroup>
+              ))}
+              {!areaGroups && areas.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
             </Select>
           </Flagged>
           <div className="sm:col-span-2">

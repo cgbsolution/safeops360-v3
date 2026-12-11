@@ -307,6 +307,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             digitisedBy={paper.digitisedBy}
             digitisedAt={paper.createdAt}
             closedFromPaper={paper.closedFromPaper}
+            lateSubmitted={paper.lateSubmitted}
             closedAt={p.closedAt ? new Date(p.closedAt).toISOString() : null}
             outcome={(p as any).outcome ?? null}
             cancelledAt={(p as any).cancelledAt ? new Date((p as any).cancelledAt).toISOString() : null}

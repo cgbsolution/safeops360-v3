@@ -33,7 +33,7 @@ const LEGEND_TYPES = ["HOT_WORK", "CONFINED_SPACE", "ELECTRICAL_LOTO", "WORK_AT_
 // An automatic layout taller than this many rows (a plant with many undrawn areas) gets a
 // fixed row height and scrolls inside the panel instead of squeezing into the 2:1 box.
 const TALL_ROWS = 10;
-const ROW_PX = 64;
+const ROW_PX = 76; // fits a three-line area name above the pins
 const RING = { overdue: "0 0 0 3px #fff, 0 0 0 6px #e11d48", flagged: "0 0 0 3px #fff, 0 0 0 6px #f59e0b", plain: "0 0 0 2px #fff" };
 
 export function MapLegend() {
@@ -80,11 +80,31 @@ export function SiteMap({
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoRows = data?.map.autoLayout ? data.map.autoRows ?? 0 : 0;
   const tall = autoRows > TALL_ROWS;
+  const grouped = !!data?.map.grouped;
   const zones = useMemo(() => data?.map.zones.filter((z) => z.polygon.length >= 3) ?? [], [data]);
   const boxes = useMemo(() => new Map(zones.map((z) => [z.id, bbox(z.polygon)])), [zones]);
 
   // A tall map opens on the selected zone (by default the one with work): scroll it into view
   // once per selection, so the 30 s refresh never pulls the map away from where someone scrolled.
+  // On automatic tiles the pins sit in the bottom-right corner (4 a row, stacking upward) so
+  // they never cover the area's name; a drawn layout keeps the server's positions.
+  const pinSlot = useMemo(() => {
+    const used = new Map<string, number>();
+    const out = new Map<string, number>();
+    for (const p of data?.map.pins ?? []) {
+      const k = used.get(p.areaId) ?? 0;
+      out.set(p.permitId, k);
+      used.set(p.areaId, k + 1);
+    }
+    return out;
+  }, [data]);
+  const pinStyle = (p: { permitId: string; areaId: string; x: number; y: number }) => {
+    const b = data?.map.autoLayout ? boxes.get(p.areaId) : undefined;
+    if (!b) return { left: `${p.x}%`, top: `${p.y}%` };
+    const k = pinSlot.get(p.permitId) ?? 0;
+    return { left: `calc(${b.x1}% - ${20 + (k % 4) * 30}px)`, top: `calc(${b.y1}% - ${20 + Math.floor(k / 4) * 30}px)` };
+  };
+
   const scrolledTo = useRef<string | null>(null);
   useEffect(() => {
     const el = scrollRef.current;
@@ -97,7 +117,7 @@ export function SiteMap({
   }, [tall, selected, boxes]);
 
   const summary = data
-    ? `Site map of ${data.plant.name ?? "the plant"}: ${zones.length} zones, ${data.map.pins.length} permits on site` +
+    ? `Site map of ${data.plant.name ?? "the plant"}: ${zones.length} ${grouped ? "main locations" : "zones"}, ${data.map.pins.length} permits on site` +
       (data.map.conflicts.length ? `, ${data.map.conflicts.length} SIMOPS conflict${data.map.conflicts.length === 1 ? "" : "s"}` : "") +
       (data.kpis.activeImpairments ? `, ${data.kpis.activeImpairments} impaired safety system${data.kpis.activeImpairments === 1 ? "" : "s"}` : "")
     : "Site map loading";
@@ -145,10 +165,10 @@ export function SiteMap({
                 key={z.id}
                 points={z.polygon.map((p) => `${p.x},${p.y}`).join(" ")}
                 fill="none"
-                stroke={on || foc ? "hsl(var(--primary))" : "#cbd5e1"}
+                stroke={on || foc ? "hsl(var(--primary))" : z.kind === "none" ? "#94a3b8" : "#cbd5e1"}
                 strokeWidth={on || foc ? 2 : 1}
                 vectorEffect="non-scaling-stroke"
-                strokeDasharray={foc && !on ? "4 3" : undefined}
+                strokeDasharray={(foc && !on) || z.kind === "none" ? "4 3" : undefined}
               />
             );
           })}
@@ -205,7 +225,7 @@ export function SiteMap({
                 aria-label={`${p.number}, ${info.label}${state ? `, ${state}` : ""}. Open permit`}
                 title={`${p.number} · ${info.label}${state ? ` · ${state}` : ""}`}
                 className="absolute z-[3] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
-                style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                style={pinStyle(p)}
               >
                 <span
                   className={cn("flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold text-slate-900", p.status === "SUSPENDED" && "opacity-60")}
@@ -221,9 +241,19 @@ export function SiteMap({
       </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Click a zone for site guidance · click a pin to open the permit
-        {data?.map.autoLayout && " · zones are laid out automatically until a layout is drawn"}
-        {tall && ` · scroll the map to see all ${zones.length} areas`}
+        {grouped ? (
+          <>
+            {data?.map.areaCount ?? 0} areas shown under their {zones.filter((z) => z.kind === "location").length} main
+            locations · click a location to list its permits · click a pin to open the permit · Location not specified
+            holds permits whose written location matches no area
+          </>
+        ) : (
+          <>
+            Click a zone for site guidance · click a pin to open the permit
+            {data?.map.autoLayout && " · zones are laid out automatically until a layout is drawn"}
+            {tall && ` · scroll the map to see all ${zones.length} areas`}
+          </>
+        )}
       </p>
     </CcPanel>
   );
@@ -254,7 +284,7 @@ function ZoneButton({
       onFocus={onFocus}
       onBlur={onBlur}
       aria-pressed={selected}
-      aria-label={`${zone.name}: ${zone.permitCount} permit${zone.permitCount === 1 ? "" : "s"} on site${imp ? `, impaired ${zone.impairmentCodes.join(", ")}` : ""}. Show site guidance`}
+      aria-label={`${zone.name}: ${zone.permitCount} permit${zone.permitCount === 1 ? "" : "s"} on site${imp ? `, impaired ${zone.impairmentCodes.join(", ")}` : ""}. ${zone.kind ? "List its permits" : "Show site guidance"}`}
       className={cn(
         "absolute flex flex-col items-start justify-between whitespace-normal p-2 text-left focus-visible:ring-0 focus-visible:ring-offset-0",
         selected ? "bg-primary-50" : "bg-white hover:bg-slate-100",
@@ -268,7 +298,7 @@ function ZoneButton({
         clipPath: clipPath(zone.polygon, box),
       }}
     >
-      <span className={cn("text-xs font-semibold leading-tight", selected ? "text-primary-800" : "text-slate-700")}>
+      <span className={cn("text-xs font-semibold leading-tight", selected ? "text-primary-800" : zone.kind === "none" ? "italic text-slate-500" : "text-slate-700")}>
         {zone.name}
         {zone.activeCount > 0 && <span className="ml-1 font-normal text-slate-500">· {zone.activeCount} active</span>}
       </span>

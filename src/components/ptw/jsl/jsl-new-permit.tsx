@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Camera, FileText, Keyboard, Loader2, RefreshCcw, ScanLine, Send, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Camera, FileCheck2, FileText, Keyboard, Loader2, RefreshCcw, ScanLine, Send, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,7 @@ import { takeScanFiles } from "@/lib/ptw/scan-handoff";
 import { cn } from "@/lib/utils";
 import {
   STAGE_LABEL,
-  closedPaperMessage,
+  closedPaperNotice,
   emptyRecord,
   paperStage,
   toLocalInput,
@@ -503,14 +503,14 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   // Nothing is approved in the tool for a paper permit, so a gap on the form is a warning
   // (what the paper says is recorded as it is); only a blocking issue stops it.
   const issues: Issue[] = serverIssues.map((i) => (i.blocking ? i : { ...i, severity: "warning" as const }));
-  // Closure already signed or dated on the paper: the job is finished, so it is never raised
-  // (the server refuses it too). Live from the boxes, so a misread box can be corrected.
-  const closedMsg = closedPaperMessage(draft.signatures);
+  // Closure already signed or dated on the paper: submitted late, so it is recorded directly as
+  // Closed (never opened) and tagged Late submitted. A notice, not an error; live from the boxes.
+  const closedNotice = closedPaperNotice(draft.signatures);
   if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
-  if (!draft.areaId) issues.unshift({ section: "workDescription", message: "Pick the area of the plant the work is in.", severity: "error" });
+  // No area: the paper is filed under "Location not specified" on the Control Center map.
+  if (!draft.areaId) issues.unshift({ section: "workDescription", message: "No area picked: the permit is filed under Location not specified. Pick an area if you know it.", severity: "warning" });
   // The serial no. is what stops the same paper being registered twice (the server refuses a blank one too).
   if (!draft.paperSerialNo.trim()) issues.unshift({ section: "workType", message: "Enter the PTW serial no. printed on the paper. It is how the system stops the same paper permit being registered twice.", severity: "error" });
-  if (closedMsg) issues.unshift({ section: "declaration", message: closedMsg, severity: "error" });
   const blocking = issues.some((i) => i.severity === "error");
 
   return (
@@ -527,12 +527,13 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
         </div>
       )}
       <div className="space-y-4">
-        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} closed={stageNow === "CLOSED"} onRestart={restart} />
+        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} closedNotice={closedNotice} onRestart={restart} />
         <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
           onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
         <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
           <Button type="button" onClick={create} disabled={!ready || busy || blocking}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Create the digital permit
+            {busy ? <Loader2 size={14} className="animate-spin" /> : closedNotice ? <FileCheck2 size={14} /> : <Send size={14} />}
+            {closedNotice ? " Record as closed (late submitted)" : " Create the digital permit"}
           </Button>
         </SubmitBar>
       </div>
@@ -540,8 +541,8 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   );
 }
 
-function ReviewSummary({ review, stageLabel, closed, onRestart }: {
-  review: ScanReview | null; stageLabel: string; closed: boolean; onRestart: () => void;
+function ReviewSummary({ review, stageLabel, closedNotice, onRestart }: {
+  review: ScanReview | null; stageLabel: string; closedNotice: string | null; onRestart: () => void;
 }) {
   return (
     <Card>
@@ -553,12 +554,12 @@ function ReviewSummary({ review, stageLabel, closed, onRestart }: {
           </div>
           <Button type="button" size="sm" variant="outline" onClick={onRestart}><RefreshCcw size={14} /> Start again</Button>
         </div>
-        {closed ? (
-          <div role="alert" className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-800">
-            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+        {closedNotice ? (
+          <div className="flex items-start gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-primary-900">
+            <FileCheck2 size={16} className="mt-0.5 shrink-0" aria-hidden />
             <div>
-              <div className="font-medium">This paper permit is already closed on paper, so it cannot be raised.</div>
-              <div className="text-xs">The closure is signed or dated on the paper. Scan a permit while its work is open. If the closure boxes were read wrongly, correct them under &ldquo;Declaration and signatures on the paper&rdquo;.</div>
+              <div className="font-medium">You are uploading a closed permit. It goes directly to Closed, tagged Late submitted.</div>
+              <div className="text-xs">{closedNotice}</div>
             </div>
           </div>
         ) : (

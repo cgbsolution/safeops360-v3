@@ -15,6 +15,9 @@ export type OpsZone = {
   activeCount: number;
   permitCount: number;
   dimmed: boolean;
+  /** Set when the tile is a main location (its areas in areaIds) or "Location not specified". */
+  kind?: "location" | "none";
+  areaIds?: string[];
 };
 export type OpsPin = {
   permitId: string;
@@ -26,6 +29,9 @@ export type OpsPin = {
   status: string;
   overdue: boolean;
   flagged: boolean;
+  areaName?: string | null;
+  location?: string | null;
+  validTo?: string | null;
 };
 export type OpsConflict = { areaIds: string[]; label: string; permitIds: string[]; severity: string; distanceM: number | null };
 export type OpsException = {
@@ -115,7 +121,12 @@ export type ControlCenterPayload = {
       topSuspendedReason: string | null;
     };
   };
-  map: { layoutImageUrl: string | null; hasGeometry: boolean; autoLayout?: boolean; autoRows?: number; zones: OpsZone[]; pins: OpsPin[]; conflicts: OpsConflict[] };
+  map: {
+    layoutImageUrl: string | null; hasGeometry: boolean; autoLayout?: boolean; autoRows?: number;
+    /** Tiles are main locations (areas named "Main location / Area"), not single areas. */
+    grouped?: boolean; areaCount?: number;
+    zones: OpsZone[]; pins: OpsPin[]; conflicts: OpsConflict[];
+  };
   exceptions: OpsException[];
   impairments: OpsImpairment[];
   impairmentRules: { when: string; then: string; effect: string }[];
@@ -266,6 +277,30 @@ export function sortExceptions<T extends { severity: Severity; since: string | n
 export function defaultZone(zones: (Pick<OpsZone, "id" | "impairmentCodes"> & Partial<Pick<OpsZone, "polygon" | "permitCount">>)[]): string | null {
   const onMap = zones.filter((z) => !z.polygon || z.polygon.length >= 3);
   return (zones.find((z) => z.impairmentCodes.length) ?? onMap.find((z) => (z.permitCount ?? 0) > 0) ?? onMap[0] ?? zones[0])?.id ?? null;
+}
+
+/** The zone to select for an area: its own tile, else the main-location tile holding it. */
+export function zoneForArea(zones: Pick<OpsZone, "id" | "areaIds">[], areaId: string | null): string | null {
+  if (!areaId) return null;
+  return (zones.find((z) => z.id === areaId) ?? zones.find((z) => z.areaIds?.includes(areaId)))?.id ?? null;
+}
+
+/** Areas named "Main location / Area" under their main location (in name order), for a
+ *  grouped picker; null when any area has no main-location part (list them flat). */
+export function groupAreas<T extends { name: string }>(areas: T[]): { label: string; items: T[] }[] | null {
+  const groups = new Map<string, T[]>();
+  for (const a of areas) {
+    const i = a.name.indexOf(" / ");
+    const head = i > 0 ? a.name.slice(0, i).trim() : "";
+    if (!head || !a.name.slice(i + 3).trim()) return null;
+    const g = groups.get(head);
+    if (g) g.push(a);
+    else groups.set(head, [a]);
+  }
+  if (groups.size < 2) return null;
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "en", { sensitivity: "base" }))
+    .map(([label, items]) => ({ label, items }));
 }
 
 /** Position (0–100 %) of a time inside a window, clamped. */

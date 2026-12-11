@@ -3,6 +3,7 @@
 // digitised, then closed by scanning the closed paper (PaperClosurePanel).
 
 import { Ban, CheckCircle2, Circle, FileScan, Lock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { plantTimeText } from "@/lib/ptw/jsl-cwp";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 type StepState = "done" | "current" | "todo" | "stopped";
 
 export function PaperProgressCard({
-  status, paperSerialNo, digitisedBy, digitisedAt, closedFromPaper, closedAt, outcome, cancelledAt,
+  status, paperSerialNo, digitisedBy, digitisedAt, closedFromPaper, closedAt, outcome, cancelledAt, lateSubmitted,
 }: {
   status: string;
   paperSerialNo: string | null;
@@ -20,6 +21,8 @@ export function PaperProgressCard({
   closedAt: string | null;
   outcome: string | null;
   cancelledAt: string | null;
+  /** Submitted after it was closed on paper: recorded directly as closed, never open. */
+  lateSubmitted?: { byName: string; at: string } | null;
 }) {
   const closed = status === "CLOSED";
   const cancelled = status === "CANCELLED" || status === "REJECTED";
@@ -28,7 +31,8 @@ export function PaperProgressCard({
 
   const steps: { title: string; detail: string; state: StepState }[] = [
     {
-      title: paperSerialNo ? `Digitised from paper permit no. ${paperSerialNo}` : "Digitised from the paper permit",
+      title: (paperSerialNo ? `Digitised from paper permit no. ${paperSerialNo}` : "Digitised from the paper permit")
+        + (lateSubmitted ? " after it was closed" : ""),
       detail: [digitisedBy ? `by ${digitisedBy}` : null, digitisedAt ? plantTimeText(digitisedAt) : null].filter(Boolean).join(" · "),
       state: "done",
     },
@@ -46,9 +50,10 @@ export function PaperProgressCard({
     cancelled
       ? { title: "Cancelled", detail: cancelledAt ? plantTimeText(cancelledAt) : "", state: "stopped" }
       : {
-          title: closedFromPaper ? "Closed from the scanned closed paper" : closed ? "Closed on paper" : "Close from the closed paper",
+          title: lateSubmitted ? "Recorded directly as closed" : closedFromPaper ? "Closed from the scanned closed paper" : closed ? "Closed on paper" : "Close from the closed paper",
           detail: closed
-            ? [closedFromPaper ? `by ${closedFromPaper.byName}` : "Already closed on the paper when it was digitised",
+            ? [lateSubmitted ? "Late submitted: closed on the paper before it was scanned"
+                : closedFromPaper ? `by ${closedFromPaper.byName}` : "Already closed on the paper when it was digitised",
                plantTimeText(closedFromPaper?.at ?? closedAt), outcomeText].filter(Boolean).join(" · ")
             : "Scan the closed paper permit when the closure is signed. It closes only when every signature and tick is there.",
           state: closed ? "done" : "todo",
@@ -58,7 +63,10 @@ export function PaperProgressCard({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base"><FileScan size={18} /> Paper permit</CardTitle>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+          <FileScan size={18} /> Paper permit
+          {lateSubmitted && <Badge className="border-amber-300 bg-amber-50 text-amber-800">Late submitted</Badge>}
+        </CardTitle>
         <CardDescription>Run on paper: nothing is approved in the tool.</CardDescription>
       </CardHeader>
       <CardContent>
