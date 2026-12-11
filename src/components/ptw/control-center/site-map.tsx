@@ -7,7 +7,7 @@
 // and flagged rings are named in the legend and in each pin's accessible name.
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,10 @@ function clipPath(poly: { x: number; y: number }[], b: Box): string {
 }
 
 const LEGEND_TYPES = ["HOT_WORK", "CONFINED_SPACE", "ELECTRICAL_LOTO", "WORK_AT_HEIGHT", "LIFTING", "EXCAVATION"];
+// An automatic layout taller than this many rows (a plant with many undrawn areas) gets a
+// fixed row height and scrolls inside the panel instead of squeezing into the 2:1 box.
+const TALL_ROWS = 10;
+const ROW_PX = 64;
 const RING = { overdue: "0 0 0 3px #fff, 0 0 0 6px #e11d48", flagged: "0 0 0 3px #fff, 0 0 0 6px #f59e0b", plain: "0 0 0 2px #fff" };
 
 export function MapLegend() {
@@ -73,8 +77,24 @@ export function SiteMap({
   error?: string | null;
 }) {
   const [focused, setFocused] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const autoRows = data?.map.autoLayout ? data.map.autoRows ?? 0 : 0;
+  const tall = autoRows > TALL_ROWS;
   const zones = useMemo(() => data?.map.zones.filter((z) => z.polygon.length >= 3) ?? [], [data]);
   const boxes = useMemo(() => new Map(zones.map((z) => [z.id, bbox(z.polygon)])), [zones]);
+
+  // A tall map opens on the selected zone (by default the one with work): scroll it into view
+  // once per selection, so the 30 s refresh never pulls the map away from where someone scrolled.
+  const scrolledTo = useRef<string | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    const b = selected ? boxes.get(selected) : undefined;
+    if (!tall || !el || !b || scrolledTo.current === selected) return;
+    scrolledTo.current = selected;
+    const top = (b.y0 / 100) * el.scrollHeight;
+    const bottom = (b.y1 / 100) * el.scrollHeight;
+    if (top < el.scrollTop || bottom > el.scrollTop + el.clientHeight) el.scrollTo({ top: Math.max(0, top - 16) });
+  }, [tall, selected, boxes]);
 
   const summary = data
     ? `Site map of ${data.plant.name ?? "the plant"}: ${zones.length} zones, ${data.map.pins.length} permits on site` +
@@ -107,13 +127,10 @@ export function SiteMap({
       right={<MapLegend />}
       state={!data && loading ? "loading" : !data && error ? "error" : "ready"}
       error={error}
-      empty={data && !zones.length
-        ? data.map.hiddenZones
-          ? "No work on site right now. An area shows here as soon as a permit is open in it."
-          : "This plant has no zones yet. Add areas, then draw them under Impairments → Zone setup."
-        : undefined}
+      empty={data && !zones.length ? "This plant has no zones yet. Add areas, then draw them under Impairments → Zone setup." : undefined}
     >
-      <div className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50" style={{ aspectRatio: "2 / 1", minHeight: 300 }}>
+      <div ref={scrollRef} className={cn("w-full rounded-lg border border-slate-200 bg-slate-50", tall ? "max-h-[640px] overflow-y-auto" : "overflow-hidden")}>
+      <div className="relative w-full" style={tall ? { height: autoRows * ROW_PX } : { aspectRatio: "2 / 1", minHeight: 300 }}>
         {data?.map.layoutImageUrl && (
           <Image src={data.map.layoutImageUrl} alt="" fill unoptimized className="object-fill opacity-50" />
         )}
@@ -202,11 +219,11 @@ export function SiteMap({
           })}
         </div>
       </div>
+      </div>
       <p className="mt-2 text-xs text-slate-500">
         Click a zone for site guidance · click a pin to open the permit
-        {data?.map.autoLayout && (data.map.hiddenZones
-          ? ` · showing the areas with work; ${data.map.hiddenZones} other areas are hidden until a layout is drawn`
-          : " · zones are laid out automatically until a layout is drawn")}
+        {data?.map.autoLayout && " · zones are laid out automatically until a layout is drawn"}
+        {tall && ` · scroll the map to see all ${zones.length} areas`}
       </p>
     </CcPanel>
   );

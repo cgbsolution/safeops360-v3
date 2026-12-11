@@ -115,7 +115,7 @@ export type ControlCenterPayload = {
       topSuspendedReason: string | null;
     };
   };
-  map: { layoutImageUrl: string | null; hasGeometry: boolean; autoLayout?: boolean; hiddenZones?: number; zones: OpsZone[]; pins: OpsPin[]; conflicts: OpsConflict[] };
+  map: { layoutImageUrl: string | null; hasGeometry: boolean; autoLayout?: boolean; autoRows?: number; zones: OpsZone[]; pins: OpsPin[]; conflicts: OpsConflict[] };
   exceptions: OpsException[];
   impairments: OpsImpairment[];
   impairmentRules: { when: string; then: string; effect: string }[];
