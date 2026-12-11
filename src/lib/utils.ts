@@ -32,7 +32,7 @@ export function parseApiDate(iso: string | Date): Date {
 
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d = parseApiDate(date); // a zone-less API time is UTC
   return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -43,7 +43,7 @@ export function formatDate(date: Date | string | null | undefined): string {
 
 export function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d = parseApiDate(date); // a zone-less API time is UTC
   return d.toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",

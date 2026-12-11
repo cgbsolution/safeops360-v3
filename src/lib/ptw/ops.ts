@@ -115,7 +115,7 @@ export type ControlCenterPayload = {
       topSuspendedReason: string | null;
     };
   };
-  map: { layoutImageUrl: string | null; hasGeometry: boolean; autoLayout?: boolean; zones: OpsZone[]; pins: OpsPin[]; conflicts: OpsConflict[] };
+  map: { layoutImageUrl: string | null; hasGeometry: boolean; autoLayout?: boolean; hiddenZones?: number; zones: OpsZone[]; pins: OpsPin[]; conflicts: OpsConflict[] };
   exceptions: OpsException[];
   impairments: OpsImpairment[];
   impairmentRules: { when: string; then: string; effect: string }[];
@@ -262,8 +262,10 @@ export function sortExceptions<T extends { severity: Severity; since: string | n
 }
 
 /** Default zone for the guidance strip: first with an impairment, else first. */
-export function defaultZone(zones: Pick<OpsZone, "id" | "impairmentCodes">[]): string | null {
-  return (zones.find((z) => z.impairmentCodes.length) ?? zones[0])?.id ?? null;
+/** The zone whose guidance shows first: an impaired one, else one on the map with work, else the first on the map. */
+export function defaultZone(zones: (Pick<OpsZone, "id" | "impairmentCodes"> & Partial<Pick<OpsZone, "polygon" | "permitCount">>)[]): string | null {
+  const onMap = zones.filter((z) => !z.polygon || z.polygon.length >= 3);
+  return (zones.find((z) => z.impairmentCodes.length) ?? onMap.find((z) => (z.permitCount ?? 0) > 0) ?? onMap[0] ?? zones[0])?.id ?? null;
 }
 
 /** Position (0–100 %) of a time inside a window, clamped. */

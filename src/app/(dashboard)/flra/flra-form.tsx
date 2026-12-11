@@ -686,8 +686,8 @@ function Step1JobInfo(props: {
                     {props.selectedPermit.location} · {props.selectedPermit.plant.name}
                   </div>
                   <div className="text-xs text-primary-700 mt-0.5">
-                    {formatDateTime(new Date(props.selectedPermit.validFrom))} –{" "}
-                    {formatDateTime(new Date(props.selectedPermit.validTo))}
+                    {formatDateTime(props.selectedPermit.validFrom)} –{" "}
+                    {formatDateTime(props.selectedPermit.validTo)}
                   </div>
                 </div>
                 <Button variant="bare"

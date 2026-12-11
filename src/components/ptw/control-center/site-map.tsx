@@ -107,7 +107,11 @@ export function SiteMap({
       right={<MapLegend />}
       state={!data && loading ? "loading" : !data && error ? "error" : "ready"}
       error={error}
-      empty={data && !zones.length ? "This plant has no zones yet. Add areas, then draw them under Impairments → Zone setup." : undefined}
+      empty={data && !zones.length
+        ? data.map.hiddenZones
+          ? "No work on site right now. An area shows here as soon as a permit is open in it."
+          : "This plant has no zones yet. Add areas, then draw them under Impairments → Zone setup."
+        : undefined}
     >
       <div className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50" style={{ aspectRatio: "2 / 1", minHeight: 300 }}>
         {data?.map.layoutImageUrl && (
@@ -200,7 +204,9 @@ export function SiteMap({
       </div>
       <p className="mt-2 text-xs text-slate-500">
         Click a zone for site guidance · click a pin to open the permit
-        {data?.map.autoLayout && " · zones are laid out automatically until a layout is drawn"}
+        {data?.map.autoLayout && (data.map.hiddenZones
+          ? ` · showing the areas with work; ${data.map.hiddenZones} other areas are hidden until a layout is drawn`
+          : " · zones are laid out automatically until a layout is drawn")}
       </p>
     </CcPanel>
   );

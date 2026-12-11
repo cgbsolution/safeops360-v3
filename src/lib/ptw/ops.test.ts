@@ -77,6 +77,10 @@ test("exceptions sort critical → low, then by age", () => {
 test("default zone prefers the first impaired zone", () => {
   assert.equal(defaultZone([{ id: "a", impairmentCodes: [] }, { id: "b", impairmentCodes: ["SZ-03"] }]), "b");
   assert.equal(defaultZone([{ id: "a", impairmentCodes: [] }]), "a");
+  // many undrawn areas: the quiet ones have no shape; guidance opens on the one with work
+  const sq = [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }, { x: 0, y: 9 }];
+  assert.equal(defaultZone([{ id: "q", impairmentCodes: [], polygon: [], permitCount: 0 }, { id: "w", impairmentCodes: [], polygon: sq, permitCount: 1 }]), "w");
+  assert.equal(defaultZone([{ id: "q", impairmentCodes: [], polygon: [], permitCount: 0 }]), "q");
   assert.equal(defaultZone([]), null);
 });
 
@@ -105,4 +109,12 @@ test("shiftForTime: overlap picks the latest start, gaps return null, night wrap
   assert.equal(shiftForTime(23, S)?.code, "C");
   assert.equal(shiftForTime(3, S)?.code, "C");
   assert.equal(shiftForTime(7, S), null);
+});
+
+test("formatDateTime reads a zone-less API time as UTC", async () => {
+  const { formatDateTime, formatDate } = await import("../utils");
+  assert.equal(formatDateTime("2026-12-11T06:30:00"), formatDateTime("2026-12-11T06:30:00Z"));
+  assert.match(formatDateTime("2026-12-11T06:30:00.221000"), /12:00/);
+  assert.match(formatDateTime(new Date("2026-12-11T06:30:00Z")), /12:00/);
+  assert.match(formatDate("2026-12-11T20:00:00"), /12 Dec 2026/);
 });
