@@ -17,6 +17,7 @@ import { FilterTab, FilterTabsList } from "@/components/ui/filter-tabs";
 import { AnalyticsStripSkeleton } from "@/components/dashboard/analytics-strip";
 import { PtwAnalyticsStrip } from "@/components/ptw/analytics-strip";
 import { PtwControlCenter } from "@/components/ptw/control-center/control-center";
+import { OcrAccuracyPanel } from "@/components/ptw/jsl/ocr-accuracy";
 import { PtwImpairmentsWorkspace } from "@/components/ptw/impairments/impairments-workspace";
 import { STEP_FILTERS } from "@/lib/ptw/steps";
 import { PtwInsightsPanel } from "@/components/ptw/insights-panel";
@@ -80,7 +81,7 @@ export default async function PTWPage(props: { searchParams: Promise<{ tab?: str
   if (activeTab !== "register") {
     // Plant picker options for the live board and the insights panel (both
     // re-check plant scope server-side; this list only drives the dropdown).
-    const needsPlants = activeTab === "control-center" || activeTab === "analytics" || activeTab === "impairments";
+    const needsPlants = activeTab === "control-center" || activeTab === "analytics" || activeTab === "impairments" || activeTab === "ocr-accuracy";
     const plantCtx = needsPlants
       ? await resolvePlantContext(searchParams.plantId ?? searchParams.plant ?? null)
       : null;
@@ -95,7 +96,9 @@ export default async function PTWPage(props: { searchParams: Promise<{ tab?: str
             ? { "control-center": <Suspense fallback={null}><PtwControlCenter plants={plantOptions} defaultPlantId={plantCtx?.plantId ?? null} /></Suspense> }
             : activeTab === "impairments"
               ? { impairments: <PtwImpairmentsWorkspace plants={plantOptions} defaultPlantId={searchParams.plant ?? plantCtx?.plantId ?? null} /> }
-              : undefined
+              : activeTab === "ocr-accuracy"
+                ? { "ocr-accuracy": <OcrAccuracyPanel plants={plantOptions} defaultPlantId={searchParams.plant ?? plantCtx?.plantId ?? null} /> }
+                : undefined
         }
         analyticsExtra={
           activeTab === "analytics"

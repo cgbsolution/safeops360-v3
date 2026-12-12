@@ -26,6 +26,7 @@ const TAB_TITLE: Record<string, string> = {
   benchmarking: "Benchmarking",
   "control-center": "Control Center",
   impairments: "Impairments",
+  "ocr-accuracy": "OCR Accuracy",
   live: "Live",
 };
 

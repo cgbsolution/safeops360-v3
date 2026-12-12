@@ -111,7 +111,11 @@ export type JslRecord = {
 // other form issues are only shown as warnings).
 export type Issue = { section: string; message: string; severity: "error" | "warning"; blocking?: boolean };
 export type GasVerdict = { ok: boolean; problems: string[] };
-export type CheckResult = { issues: Issue[]; applicableBlocks: string[]; gasTestApplies: boolean; gasRows: GasVerdict[] };
+export type CheckResult = {
+  issues: Issue[]; applicableBlocks: string[]; gasTestApplies: boolean; gasRows: GasVerdict[];
+  /** Paper only: the permit already made from this paper (same serial), shown at the top. */
+  duplicate?: { id: string; number: string; status: string; message: string } | null;
+};
 
 /** One signatory as recorded: on paper (source PAPER) or in the tool (DIGITAL). */
 export type SignatureRec = {
@@ -153,9 +157,43 @@ export type PermitFormView =
       lateSubmitted?: { by: string; byName: string; at: string } | null;
       /** A paper permit that is still open: it is closed by scanning the closed paper. */
       paperClosable?: boolean;
+      /** How much of the scan was typed or corrected by hand; null when it was not tracked yet. */
+      manualEntry?: ManualEntry | null;
       createdAt: string | null;
       definition: JslDefinition | null;
     };
+
+// ── what was entered by hand on a scanned permit (GET /api/ptw/formats/jsl/ocr-accuracy) ──
+export type ManualField = {
+  section: string; label: string;
+  /** filled: the scan left it blank. corrected: read as something else. removed: not on the paper. */
+  kind: "filled" | "corrected" | "removed";
+  read: string | null; entered: string | null;
+};
+export type ManualEntry = {
+  /** typed: entered from the paper with no scan read. */
+  mode: "scan" | "typed";
+  total: number; byHand: number; filled: number; corrected: number; removed: number; pct: number;
+  fields: ManualField[];
+};
+export type OcrPermitRow = {
+  id: string; number: string; paperSerialNo: string | null; status: string; digitisedBy: string | null; createdAt: string;
+  /** null: digitised before this was tracked. */
+  mode: "scan" | "typed" | null;
+  total: number | null; byHand: number | null; filled: number | null; corrected: number | null; removed: number | null;
+  pct: number | null; fields: ManualField[];
+};
+export type OcrAccuracy = {
+  days: number; truncated: boolean;
+  summary: {
+    permits: number; scanned: number; typed: number; notTracked: number; untouched: number;
+    fields: number; byHand: number; filled: number; corrected: number; removed: number; pct: number | null;
+  };
+  trend: { week: string; permits: number; pct: number }[];
+  topFields: { section: string; label: string; count: number; filled: number; corrected: number; removed: number; permits: number }[];
+  permits: OcrPermitRow[];
+  generatedAt: string;
+};
 
 // ── close a paper permit from the closed paper (POST /api/ptw/{id}/form/closure-scan) ──
 export type ClosureCheckRow = { key: string; label: string; ok: boolean; kind: "signature" | "item"; answer?: string | null };
@@ -195,6 +233,22 @@ export const CLOSURE_ITEMS_FALLBACK: ClosureItemDef[] = [
   { code: "LOTO_REMOVED", text: "LOTO removed", naAllowed: true },
   { code: "FINAL_INSPECTION", text: "Final inspection done" },
 ];
+
+export type SignatoryKey = (typeof DECLARATION_KEYS)[number]["key"];
+const NAME_BOXES: Record<SignatoryKey, string[]> = {
+  receiver: ["receiver", "closureReceiver", "checklistReceiver"],
+  issuer: ["issuer", "closureIssuer", "checklistIssuer"],
+  areaIncharge: ["areaIncharge", "closureAreaIncharge", "checklistAreaIncharge"],
+};
+/** The signatory's name as written on the paper: their declaration box, else their closure or
+ *  back-side box. Same rule as service.written_signatories on the server. */
+export function writtenName(sig: Record<string, { writtenName?: string | null } | undefined>, key: SignatoryKey): string | null {
+  for (const box of NAME_BOXES[key]) {
+    const n = (sig[box]?.writtenName ?? "").trim();
+    if (n) return n;
+  }
+  return null;
+}
 
 /** "CHECKLIST VERIFIED BY" under the back side (paper permits). */
 export const CHECKLIST_SIGNATURE_KEYS = [
@@ -290,6 +344,13 @@ export type ScanReview = {
   source: { kind: "pdf" | "images"; files: number; textOnly: boolean; backRead: boolean };
 };
 export type ScanResponse = ScanReview | { ok: false; reason: string; message: string };
+
+/** "12% filled by hand (9 of 74 fields)" for one permit. */
+export function manualEntryText(m: Pick<ManualEntry, "mode" | "pct" | "byHand" | "total">): string {
+  if (m.mode === "typed") return "typed in by hand, no scan read";
+  return m.byHand === 0 ? `nothing filled by hand (${m.total} fields read from the scan)`
+    : `${m.pct}% filled by hand (${m.byHand} of ${m.total} fields)`;
+}
 
 // ── pure helpers ─────────────────────────────────────────────────────────────
 export const LOW_CONFIDENCE = 0.7;

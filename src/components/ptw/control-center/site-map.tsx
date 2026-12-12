@@ -49,10 +49,10 @@ export function MapLegend() {
         </li>
       ))}
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-3.5 w-3.5 rounded-full bg-slate-200" style={{ boxShadow: RING.overdue }} aria-hidden /> Overdue
+        <span className="m-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-slate-300" style={{ boxShadow: RING.overdue }} aria-hidden /> Overdue
       </li>
       <li className="flex items-center gap-1.5">
-        <span className="inline-block h-3.5 w-3.5 rounded-full bg-slate-200" style={{ boxShadow: RING.flagged }} aria-hidden /> Flagged
+        <span className="m-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-slate-300" style={{ boxShadow: RING.flagged }} aria-hidden /> Flagged
       </li>
       <li className="flex items-center gap-1.5">
         <ShieldAlert size={13} aria-hidden className="text-rose-600" /> Impairment

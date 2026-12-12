@@ -63,7 +63,10 @@ import {
   type LotoRow,
   type PaperSignature,
   type ReviewField,
+  type ReviewPerson,
   type ScanReview,
+  type SignatoryKey,
+  writtenName,
 } from "@/lib/ptw/jsl-cwp";
 
 export type JslDraft = {
@@ -219,7 +222,7 @@ export function JslPermitForm({
           <Flagged f={flag("validTo")} label="To (date & time)">
             <Input type="datetime-local" value={draft.validTo} onChange={(e) => set("validTo", { validTo: e.target.value })} />
           </Flagged>
-          <div className="text-xs text-slate-500 sm:col-span-2">
+          <div className="px-2 text-xs text-slate-500 sm:col-span-2">
             A permit runs for at most {def.maxHours} hrs{hours !== null && hours > 0 ? `; this one is ${hours.toFixed(1)} hrs` : ""}.
             Times are plant local time.
           </div>
@@ -380,7 +383,7 @@ export function JslPermitForm({
           <SignatureField value={draft.signature} onChange={(v) => set("signature", { signature: v })} label="Permit Receiver signature" required />
         </Section>
       ) : (
-        <PaperSignatures def={def} plantId={plantId} draft={draft} review={review} touched={touched} set={set} />
+        <PaperSignatures def={def} draft={draft} review={review} set={set} />
       )}
 
       {/* ── back side ── */}
@@ -451,7 +454,7 @@ function Flagged({ f, label, children }: { f?: ReviewField; label?: string; chil
       : status === "low" ? f?.note ?? `Check this: read with ${Math.round((f?.confidence ?? 0) * 100)}% confidence`
         : status === "ok" && f?.note ? f.note : null;
   return (
-    <div className={cn("space-y-1 rounded-lg border", f ? "p-2" : "border-transparent", tone)}>
+    <div className={cn("min-w-0 space-y-1 rounded-lg border p-2", tone)}>
       {label && <Label className="text-xs">{label}</Label>}
       {children}
       {f?.text != null && f.text !== "" && status !== "ok" && (
@@ -488,50 +491,57 @@ function LotoSection({ def, loto, required, issues, review, touched, onChange }:
         </RadioGroup>
       </div>
       {rows.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-40">Type</TableHead>
-              <TableHead>Energy source / service / equipment</TableHead>
-              <TableHead className="w-28">Lock no.</TableHead>
-              <TableHead className="w-24">Tagged</TableHead>
-              <TableHead>Remarks</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r, i) => {
-              const c = readConf?.[i]?.confidence;
-              const low = !!review && !touched.has("loto") && c !== undefined && c < LOW_CONFIDENCE;
-              return (
-                <TableRow key={i} className={cn(low && "bg-amber-50")}>
-                  <TableCell>
+        <div className="space-y-2">
+          {rows.map((r, i) => {
+            const c = readConf?.[i]?.confidence;
+            const low = !!review && !touched.has("loto") && c !== undefined && c < LOW_CONFIDENCE;
+            return (
+              <div key={i} className={cn("space-y-2 rounded-lg border p-3", low ? "border-amber-300 bg-amber-50" : "border-slate-200")}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Isolation {i + 1}{low && <span className="ml-2 font-normal text-amber-800">Check this row against the paper.</span>}
+                  </span>
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Remove isolation ${i + 1}`}
+                    onClick={() => onChange({ ...loto, rows: rows.filter((_, n) => n !== i) })}>
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                  <div className="min-w-0 space-y-1">
+                    <Label className="text-xs">Type</Label>
                     <Select value={r.controlType ?? ""} onValueChange={(v) => setRow(i, { controlType: v || null })} aria-label="Isolation type">
                       <SelectItem value="" disabled>Type</SelectItem>
                       {def.lotoControlTypes.map((t) => <SelectItem key={t.code} value={t.code}>{t.label}</SelectItem>)}
                     </Select>
-                  </TableCell>
-                  <TableCell><Input value={r.control ?? ""} maxLength={200} onChange={(e) => setRow(i, { control: e.target.value || null })} /></TableCell>
-                  <TableCell><Input value={r.lockNo ?? ""} maxLength={60} onChange={(e) => setRow(i, { lockNo: e.target.value || null })} /></TableCell>
-                  <TableCell>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <Label className="text-xs">Energy source / service / equipment</Label>
+                    <Input value={r.control ?? ""} maxLength={200} aria-label="Energy source / service / equipment"
+                      onChange={(e) => setRow(i, { control: e.target.value || null })} />
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,2fr)]">
+                  <div className="min-w-0 space-y-1">
+                    <Label className="text-xs">Lock no.</Label>
+                    <Input value={r.lockNo ?? ""} maxLength={60} aria-label="Lock no." onChange={(e) => setRow(i, { lockNo: e.target.value || null })} />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <Label className="text-xs">Tagged</Label>
                     <Select value={r.tagged ?? ""} onValueChange={(v) => setRow(i, { tagged: (v || null) as LotoRow["tagged"] })} aria-label="Tagged">
                       <SelectItem value="" disabled>—</SelectItem>
                       <SelectItem value="Y">Y</SelectItem>
                       <SelectItem value="N">N</SelectItem>
                     </Select>
-                  </TableCell>
-                  <TableCell><Input value={r.remarks ?? ""} maxLength={300} onChange={(e) => setRow(i, { remarks: e.target.value || null })} /></TableCell>
-                  <TableCell>
-                    <Button type="button" variant="ghost" size="icon" aria-label="Remove isolation"
-                      onClick={() => onChange({ ...loto, rows: rows.filter((_, n) => n !== i) })}>
-                      <Trash2 size={14} />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <Label className="text-xs">Remarks</Label>
+                    <Input value={r.remarks ?? ""} maxLength={300} aria-label="Remarks" onChange={(e) => setRow(i, { remarks: e.target.value || null })} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
       <Button type="button" size="sm" variant="outline"
         onClick={() => onChange({ ...loto, rows: [...rows, { controlType: null, control: null, lockNo: null, tagged: "Y", remarks: null }] })}>
@@ -774,120 +784,134 @@ function BackBlock({ block, answers, low, onChange }: {
   );
 }
 
-function PaperSignatures({ def, plantId, draft, review, touched, set }: {
-  def: JslDefinition; plantId: string; draft: JslDraft; review?: ScanReview | null; touched: Set<string>;
+/** The signatories' names are taken as written on the paper, whoever they are. One who also has a
+ *  user account can be linked to it (the scan does so when the name is the same); nobody has to be. */
+const PERSON_LINK: Record<SignatoryKey, (id: string | null) => Patch> = {
+  receiver: (id) => ({ receiverId: id }),
+  issuer: (id) => ({ issuerId: id }),
+  areaIncharge: (id) => ({ areaInchargeId: id }),
+};
+
+function PersonAccount({ userId, read, name, onLink }: {
+  userId: string | null; read?: ReviewPerson; name: string | null; onLink: (id: string | null) => void;
+}) {
+  if (userId) {
+    const account = read?.userId === userId ? read?.name : read?.candidates.find((c) => c.id === userId)?.name;
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-600">
+        <span>Linked to the user account{account ? ` of ${account}` : ""}.</span>
+        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[11px]" onClick={() => onLink(null)}>Not this person</Button>
+      </div>
+    );
+  }
+  if (!name) return <div className="text-[11px] text-amber-800">No name was read. Type it as written on the paper.</div>;
+  return (
+    <div className="space-y-1">
+      <div className="text-[11px] text-slate-500">Saved as written. No user account is needed.</div>
+      <SimilarNames items={read?.candidates} onPick={onLink} />
+    </div>
+  );
+}
+
+function PaperSignatures({ def, draft, review, set }: {
+  def: JslDefinition; draft: JslDraft; review?: ScanReview | null;
   set: (key: string, patch: Patch) => void;
 }) {
-  const people = [
-    { key: "receiver", label: "Permit Receiver (Executor)", value: draft.receiverId, patch: (id: string | null) => ({ receiverId: id }) },
-    { key: "issuer", label: "Permit Issuer", value: draft.issuerId, patch: (id: string | null) => ({ issuerId: id }) },
-    { key: "areaIncharge", label: "Area In-charge", value: draft.areaInchargeId, patch: (id: string | null) => ({ areaInchargeId: id }) },
-  ] as const;
+  const linkedId: Record<SignatoryKey, string | null> = {
+    receiver: draft.receiverId, issuer: draft.issuerId, areaIncharge: draft.areaInchargeId,
+  };
   const stage = paperStage(draft.signatures);
   const deptCol = !!def.signatoryDepartments;
   const setSig = (k: string, patch: Partial<PaperSignature>) =>
     set(`sig.${k}`, {
       signatures: { ...draft.signatures, [k]: { ...(draft.signatures[k] ?? { signed: false, at: null, writtenName: null }), ...patch } },
+      // Another name is another person: a link made for the name read before does not carry over.
+      ...("writtenName" in patch && k in PERSON_LINK ? PERSON_LINK[k as SignatoryKey](null) : {}),
     });
+  // The signature boxes, in the paper's order. The LOTO box shows when there are isolations;
+  // the checklist boxes (under the back side) have a name and signature but no time.
+  type SigRow = { key: string; label: string; aria: string; dept: boolean; time: boolean };
+  const sigGroups: { title: string; rows: SigRow[] }[] = [
+    { title: "Declaration", rows: SIGNATURE_KEYS.filter((k) => k.part !== "closure").map((k) => ({ key: k.key, label: k.label, aria: k.label, dept: true, time: true })) },
+    { title: "Permit closure", rows: SIGNATURE_KEYS.filter((k) => k.part === "closure").map((k) => ({ key: k.key, label: k.label, aria: `Closure ${k.label}`, dept: true, time: true })) },
+    ...((draft.record.loto.rows.length > 0 || draft.signatures.lotoConfirm?.signed)
+      ? [{ title: "LOTO", rows: [{ key: "lotoConfirm", label: "Isolations confirmed", aria: "LOTO confirmation", dept: false, time: true }] }]
+      : []),
+    { title: "Checklist verified by (back side)", rows: CHECKLIST_SIGNATURE_KEYS.map((k) => ({ key: k.key, label: k.label, aria: `Checklist verified by ${k.label}`, dept: false, time: false })) },
+  ];
   return (
     <Section title="Declaration and signatures on the paper"
-      hint="Pick each signatory as a user, then tick each signature that is on the paper. The digital permit starts where the paper is.">
+      hint="Check each name as written on the paper and tick each signature that is there. The people do not need a user account in the tool.">
       <p className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">{def.declaration}</p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {people.map((p) => {
-          const read = review && !touched.has(`person.${p.key}`) ? review.people[p.key] : undefined;
-          const f: ReviewField | undefined = read ? {
-            value: read.userId, text: read.text, confidence: read.score,
-            status: read.status === "ok" ? "ok" : read.status === "blank" ? "blank" : "unresolved",
-            note: read.status === "ok" ? `Matched to ${read.name}`
-              : read.status === "unresolved" ? `No exact match for this name (${read.reason ?? "pick the user"}).` : read.reason,
-          } : undefined;
-          return (
-            <Flagged key={p.key} f={f} label={p.label}>
-              <UserPicker value={p.value} onChange={(id) => set(`person.${p.key}`, p.patch(id))}
-                filter={p.key === "receiver" ? { plantId } : { plantId, permission: "PTW.APPROVE" }} placeholder="Pick the user" />
-              {read && read.status === "unresolved" && !p.value && (
-                <SimilarNames items={read.candidates} onPick={(id) => set(`person.${p.key}`, p.patch(id))} />
-              )}
-            </Flagged>
-          );
-        })}
+      {/* One row per signature box on the paper, grouped as on the paper. Each row: the box and
+          whether it is signed, then what is written in it. Fits a narrow column (scan beside it). */}
+      <div className="overflow-hidden rounded-lg border border-slate-200">
+        {sigGroups.map((g) => (
+          <div key={g.title}>
+            <div className="border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{g.title}</div>
+            <div className="divide-y divide-slate-100">
+              {g.rows.map((row) => {
+                const v = draft.signatures[row.key] ?? { signed: false, at: null, writtenName: null };
+                const person = row.key in PERSON_LINK ? (row.key as SignatoryKey) : null;
+                const name = person ? writtenName(draft.signatures, person) : null;
+                if (!row.dept && !row.time) { // a name and a signature only: one line
+                  return (
+                    <div key={row.key} className="grid items-center gap-2 px-3 py-2 sm:grid-cols-2">
+                      <Label className="flex items-center gap-2 font-normal">
+                        <Checkbox checked={v.signed} aria-label={`${row.aria} signed`} onChange={(e) => setSig(row.key, { signed: e.target.checked })} />
+                        <span className="text-sm font-medium text-slate-800">{row.label}</span>
+                        <span className="text-xs text-slate-500">{v.signed ? "signed" : "not signed"}</span>
+                      </Label>
+                      <Input value={v.writtenName ?? ""} maxLength={120} aria-label={`${row.aria} name written`} placeholder="Name written"
+                        onChange={(e) => setSig(row.key, { writtenName: e.target.value || null })} />
+                    </div>
+                  );
+                }
+                return (
+                  <div key={row.key} className="space-y-2 px-3 py-2.5">
+                    <Label className="flex items-center gap-2 font-normal">
+                      <Checkbox checked={v.signed} aria-label={`${row.aria} signed`} onChange={(e) => setSig(row.key, { signed: e.target.checked })} />
+                      <span className="text-sm font-medium text-slate-800">{row.label}</span>
+                      <span className="text-xs text-slate-500">{v.signed ? "signed on the paper" : "not signed"}</span>
+                    </Label>
+                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_13rem]">
+                      <div className="min-w-0 space-y-1">
+                        <Label className="text-[11px] text-slate-500">Name written</Label>
+                        <Input value={v.writtenName ?? ""} maxLength={120} aria-label={`${row.aria} name written`}
+                          className={cn(person && !name && "border-amber-400 bg-amber-50")}
+                          placeholder={person && name && !v.writtenName ? `${name} (from another box)` : undefined}
+                          onChange={(e) => setSig(row.key, { writtenName: e.target.value || null })} />
+                      </div>
+                      {deptCol && row.dept ? (
+                        <div className="min-w-0 space-y-1">
+                          <Label className="text-[11px] text-slate-500">Department written</Label>
+                          <Input value={v.department ?? ""} maxLength={120} aria-label={`${row.aria} department written`}
+                            onChange={(e) => setSig(row.key, { department: e.target.value || null })} />
+                        </div>
+                      ) : <div className="hidden sm:block" />}
+                      {row.time ? (
+                        <div className="min-w-0 space-y-1">
+                          <Label className="text-[11px] text-slate-500">Date & time written</Label>
+                          <Input type="datetime-local" value={v.at ?? ""} aria-label={`${row.aria} date and time`}
+                            onChange={(e) => setSig(row.key, { at: e.target.value || null })} />
+                        </div>
+                      ) : null}
+                    </div>
+                    {person && (
+                      <PersonAccount userId={linkedId[person]} read={review?.people[person]} name={name}
+                        onLink={(id) => set(`person.${person}`, PERSON_LINK[person](id))} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Signature box</TableHead>
-            <TableHead className="w-24 text-center">Signed</TableHead>
-            <TableHead>Name written</TableHead>
-            {deptCol && <TableHead className="w-40">Department written</TableHead>}
-            <TableHead className="w-52">Date & time written</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {SIGNATURE_KEYS.map((s) => {
-            const v = draft.signatures[s.key] ?? { signed: false, at: null, writtenName: null };
-            return (
-              <TableRow key={s.key}>
-                <TableCell className="text-sm">
-                  <span className="text-slate-500">{s.part === "closure" ? "Closure · " : "Declaration · "}</span>{s.label}
-                </TableCell>
-                <TableCell className="text-center">
-                  <Checkbox checked={v.signed} aria-label={`${s.label} signed`} onChange={(e) => setSig(s.key, { signed: e.target.checked })} />
-                </TableCell>
-                <TableCell><Input value={v.writtenName ?? ""} maxLength={120} onChange={(e) => setSig(s.key, { writtenName: e.target.value || null })} /></TableCell>
-                {deptCol && (
-                  <TableCell><Input value={v.department ?? ""} maxLength={120} aria-label={`${s.label} department written`}
-                    onChange={(e) => setSig(s.key, { department: e.target.value || null })} /></TableCell>
-                )}
-                <TableCell><Input type="datetime-local" value={v.at ?? ""} onChange={(e) => setSig(s.key, { at: e.target.value || null })} /></TableCell>
-              </TableRow>
-            );
-          })}
-          {(draft.record.loto.rows.length > 0 || draft.signatures.lotoConfirm?.signed) && (() => {
-            // The signature under the LOTO table ("isolations taken"): its time is when the
-            // isolations count as verified on the digital permit.
-            const v = draft.signatures.lotoConfirm ?? { signed: false, at: null, writtenName: null };
-            return (
-              <TableRow>
-                <TableCell className="text-sm"><span className="text-slate-500">LOTO · </span>Isolations confirmed</TableCell>
-                <TableCell className="text-center">
-                  <Checkbox checked={v.signed} aria-label="LOTO confirmation signed" onChange={(e) => setSig("lotoConfirm", { signed: e.target.checked })} />
-                </TableCell>
-                <TableCell><Input value={v.writtenName ?? ""} maxLength={120} aria-label="LOTO confirmation name written"
-                  onChange={(e) => setSig("lotoConfirm", { writtenName: e.target.value || null })} /></TableCell>
-                {deptCol && <TableCell />}
-                <TableCell><Input type="datetime-local" value={v.at ?? ""} aria-label="LOTO confirmation date and time"
-                  onChange={(e) => setSig("lotoConfirm", { at: e.target.value || null })} /></TableCell>
-              </TableRow>
-            );
-          })()}
-          {/* Under the back side: who verified the checklist (name and signature, no time box on the paper). */}
-          {CHECKLIST_SIGNATURE_KEYS.map((s) => {
-            const v = draft.signatures[s.key] ?? { signed: false, at: null, writtenName: null };
-            return (
-              <TableRow key={s.key}>
-                <TableCell className="text-sm"><span className="text-slate-500">Checklist verified by · </span>{s.label}</TableCell>
-                <TableCell className="text-center">
-                  <Checkbox checked={v.signed} aria-label={`Checklist verified by ${s.label} signed`} onChange={(e) => setSig(s.key, { signed: e.target.checked })} />
-                </TableCell>
-                <TableCell><Input value={v.writtenName ?? ""} maxLength={120} aria-label={`Checklist verified by ${s.label} name written`}
-                  onChange={(e) => setSig(s.key, { writtenName: e.target.value || null })} /></TableCell>
-                {deptCol && <TableCell />}
-                <TableCell />
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-      {stage === "CLOSED" ? (
-        <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
-          <span className="font-medium">Cannot be raised:</span> the closure is signed or dated on the paper, so the job is already finished. Untick and clear the closure boxes only if they were read wrongly.
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
-          <span className="font-medium">The digital permit will start as:</span> {STAGE_LABEL[stage]}
-        </div>
-      )}
+      {/* A closed paper is recorded directly as closed, tagged Late submitted: no error here. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900">
+        <span className="font-medium">The digital permit will start as:</span> {STAGE_LABEL[stage]}
+      </div>
     </Section>
   );
 }
@@ -1013,7 +1037,7 @@ function DepartmentField({ mode, f, departments, text, linkedId, onChange }: {
           onChange={(e) => onChange(e.target.value, linkedId)} />
       </Flagged>
       {departments.length > 0 && (
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1 rounded-lg border border-transparent p-2">
           <Label className="text-xs">Linked department of the plant</Label>
           <Select value={linkedId ?? ""} onValueChange={pick} aria-label="Linked department">
             <SelectItem value="">Not linked</SelectItem>
@@ -1050,7 +1074,7 @@ function ContractorField({ f, contractors, text, linkedId, onChange }: {
         </Select>
       </Flagged>
       {value === OTHER_CONTRACTOR && (
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1 rounded-lg border border-transparent p-2">
           <Label className="text-xs">Contractor / agency name</Label>
           <Input value={text} maxLength={160} aria-label="Contractor / agency name" onChange={(e) => onChange(e.target.value, null)} />
         </div>

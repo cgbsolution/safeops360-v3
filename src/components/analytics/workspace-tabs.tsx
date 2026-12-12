@@ -31,7 +31,7 @@ export function WorkspaceTabs({
   return (
     <nav
       aria-label="Workspace sections"
-      className={`mb-5 flex items-center gap-1 overflow-x-auto border-b ${className ?? ""}`}
+      className={`mb-5 flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b ${className ?? ""}`}
       style={{ borderColor: NAVY[200] }}
     >
       {tabs.map((t) => {
@@ -41,7 +41,7 @@ export function WorkspaceTabs({
             key={t.key}
             href={t.href}
             aria-current={isActive ? "page" : undefined}
-            className="-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
+            className="whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
             style={{
               borderColor: isActive ? NAVY[700] : "transparent",
               color: isActive ? NAVY[700] : INK.muted,

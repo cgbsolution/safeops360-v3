@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fmtClock, pctInWindow, typeInfo, type ControlCenterPayload, type OpsBar } from "@/lib/ptw/ops";
+import { cn } from "@/lib/utils";
 import { CcPanel } from "./panel";
 import { APP_TIME_ZONE } from "@/lib/utils";
 
@@ -85,7 +86,7 @@ export function Timeline({ data, loading, error, onOpenPermit }: {
             <div className="flex text-[11px] text-slate-500" style={{ paddingLeft: LABEL_W }}>
               <div className="relative h-5 flex-1">
                 {ticks(start, end).map((t, i) => (
-                  <span key={i} className="absolute -translate-x-1/2 tabular-nums" style={{ left: `${i * 25}%` }}>{t.label}</span>
+                  <span key={i} className={cn("absolute tabular-nums", i * 25 >= 100 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${i * 25}%` }}>{t.label}</span>
                 ))}
               </div>
             </div>

@@ -308,6 +308,7 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             digitisedAt={paper.createdAt}
             closedFromPaper={paper.closedFromPaper}
             lateSubmitted={paper.lateSubmitted}
+            manualEntry={paper.manualEntry}
             closedAt={p.closedAt ? new Date(p.closedAt).toISOString() : null}
             outcome={(p as any).outcome ?? null}
             cancelledAt={(p as any).cancelledAt ? new Date((p as any).cancelledAt).toISOString() : null}
@@ -989,8 +990,10 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             <CardHeader><CardTitle className="text-sm">People</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
               <Row label="Originator" value={p.originator.name} />
-              <Row label="Issuer" value={p.issuer?.name ?? "—"} />
-              <Row label="Receiver" value={p.receiver?.name ?? "—"} />
+              {/* A paper permit's people are named as on the paper; they may have no user account. */}
+              <Row label="Issuer" value={paper?.people.issuer.name ?? p.issuer?.name ?? "—"} />
+              <Row label="Receiver" value={paper?.people.receiver.name ?? p.receiver?.name ?? "—"} />
+              {paper?.people.areaIncharge.name && <Row label="Area In-charge" value={paper.people.areaIncharge.name} />}
               {p.contractorName && <Row label="Contractor" value={p.contractorName} />}
             </CardContent>
           </Card>

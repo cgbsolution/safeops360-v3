@@ -8,12 +8,15 @@
 //     (POST /api/ptw/formats/jsl/scan → /import). A paper permit is run on paper:
 //     it starts Active (issued on paper) and is closed later by scanning the closed
 //     paper on the permit page. A paper whose closure is already signed or dated is
-//     refused: a job finished on paper is not raised (client, 2026-12-08).
+//     recorded directly as closed, tagged Late submitted (client, 2026-12-11).
+//     The people's names are taken as written: no user account is needed (2026-12-12).
+//     What the scan read is sent with what was submitted, for the OCR Accuracy tab.
 //     The photos are attached as the original.
 // Without the AI reading service the paper can still be typed in by hand.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, FileCheck2, FileText, Keyboard, Loader2, RefreshCcw, ScanLine, Send, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,11 +30,13 @@ import { readApiError } from "@/lib/client-errors";
 import { takeScanFiles } from "@/lib/ptw/scan-handoff";
 import { cn } from "@/lib/utils";
 import {
+  DECLARATION_KEYS,
   STAGE_LABEL,
   closedPaperNotice,
   emptyRecord,
   paperStage,
   toLocalInput,
+  writtenName,
   type CheckResult,
   type Issue,
   type JslDefinition,
@@ -74,6 +79,19 @@ function draftFromReview(r: ScanReview): JslDraft {
     paperSerialNo: r.paperSerialNo ?? "", signatures: r.signatures,
     closureItems: Object.fromEntries(Object.entries(r.closure.items).map(([k, v]) => [k, v])),
     handover: r.handover,
+  };
+}
+
+/** The form as it is sent. Also used for what the scan read (`asRead`), so the server compares like
+ *  with like to tell how much was entered by hand. */
+function paperBody(d: JslDraft) {
+  return {
+    record: d.record, validFrom: d.validFrom, validTo: d.validTo,
+    location: d.location, workDescription: d.workDescription, areaId: d.areaId,
+    departmentId: d.departmentId, contractorCompanyId: d.contractorCompanyId,
+    receiverId: d.receiverId, issuerId: d.issuerId, areaInchargeId: d.areaInchargeId,
+    paperSerialNo: d.paperSerialNo || null, signatures: d.signatures,
+    closure: { items: d.closureItems }, handover: d.handover,
   };
 }
 
@@ -380,12 +398,8 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
       const res = await fetch("/api/ptw/formats/jsl/import", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          plantId: plant.id, record: draft.record, validFrom: draft.validFrom, validTo: draft.validTo,
-          location: draft.location, workDescription: draft.workDescription, areaId: draft.areaId,
-          departmentId: draft.departmentId, contractorCompanyId: draft.contractorCompanyId,
-          receiverId: draft.receiverId, issuerId: draft.issuerId, areaInchargeId: draft.areaInchargeId,
-          paperSerialNo: draft.paperSerialNo || null, signatures: draft.signatures,
-          closure: { items: draft.closureItems }, handover: draft.handover,
+          plantId: plant.id, ...paperBody(draft),
+          asRead: review ? paperBody(draftFromReview(review)) : null,
           scanMeta: review
             ? { read: true, flagged: review.flagged, warnings: review.warnings.slice(0, 20), source: review.source }
             : { read: false, files: picked.length },
@@ -498,7 +512,10 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   }
 
   const stageNow = paperStage(draft.signatures);
-  const peopleMissing = !draft.receiverId || !draft.issuerId || !draft.areaInchargeId;
+  // Names as written on the paper; a user account is optional.
+  const unnamed = DECLARATION_KEYS.filter((k) => !writtenName(draft.signatures, k.key)
+    && !(k.key === "receiver" ? draft.receiverId : k.key === "issuer" ? draft.issuerId : draft.areaInchargeId));
+  const linked = [draft.receiverId, draft.issuerId, draft.areaInchargeId].filter(Boolean);
   const serverIssues = check?.issues ?? [];
   // Nothing is approved in the tool for a paper permit, so a gap on the form is a warning
   // (what the paper says is recorded as it is); only a blocking issue stops it.
@@ -506,7 +523,8 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   // Closure already signed or dated on the paper: submitted late, so it is recorded directly as
   // Closed (never opened) and tagged Late submitted. A notice, not an error; live from the boxes.
   const closedNotice = closedPaperNotice(draft.signatures);
-  if (peopleMissing) issues.unshift({ section: "declaration", message: "Pick the Permit Receiver, Permit Issuer and Area In-charge as users.", severity: "error" });
+  if (unnamed.length) issues.unshift({ section: "declaration", message: `Enter the name of the ${unnamed.map((k) => k.label).join(" and the ")} as written on the paper.`, severity: "error" });
+  if (new Set(linked).size < linked.length) issues.unshift({ section: "declaration", message: "Receiver, Issuer and Area In-charge must be three different people: two of them are linked to the same user account.", severity: "error" });
   // No area: the paper is filed under "Location not specified" on the Control Center map.
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "No area picked: the permit is filed under Location not specified. Pick an area if you know it.", severity: "warning" });
   // The serial no. is what stops the same paper being registered twice (the server refuses a blank one too).
@@ -514,7 +532,7 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   const blocking = issues.some((i) => i.severity === "error");
 
   return (
-    <div className={cn("grid gap-4", picked.length > 0 && "xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]")}>
+    <div className={cn("grid gap-4", picked.length > 0 && "xl:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)]")}>
       {picked.length > 0 && (
         <div className="space-y-2 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-auto">
           {picked.map((p, i) => p.file.type === "application/pdf" ? (
@@ -527,7 +545,8 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
         </div>
       )}
       <div className="space-y-4">
-        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} closedNotice={closedNotice} onRestart={restart} />
+        <ReviewSummary review={review} stageLabel={STAGE_LABEL[stageNow]} closedNotice={closedNotice}
+          duplicate={check?.duplicate ?? null} onRestart={restart} />
         <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
           onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
         <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
@@ -541,8 +560,9 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   );
 }
 
-function ReviewSummary({ review, stageLabel, closedNotice, onRestart }: {
-  review: ScanReview | null; stageLabel: string; closedNotice: string | null; onRestart: () => void;
+function ReviewSummary({ review, stageLabel, closedNotice, duplicate, onRestart }: {
+  review: ScanReview | null; stageLabel: string; closedNotice: string | null;
+  duplicate: NonNullable<CheckResult["duplicate"]> | null; onRestart: () => void;
 }) {
   return (
     <Card>
@@ -554,7 +574,19 @@ function ReviewSummary({ review, stageLabel, closedNotice, onRestart }: {
           </div>
           <Button type="button" size="sm" variant="outline" onClick={onRestart}><RefreshCcw size={14} /> Start again</Button>
         </div>
-        {closedNotice ? (
+        {duplicate ? (
+          // This paper is already in the system: said here at the top, not only by the button.
+          <div className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+            <div className="flex items-start gap-2">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
+              <div>
+                <div className="font-medium">This paper is already in the system as {duplicate.number} ({duplicate.status.replace(/_/g, " ").toLowerCase()}).</div>
+                <div className="text-xs">{duplicate.message}</div>
+              </div>
+            </div>
+            <Button asChild size="sm" variant="outline"><Link href={`/ptw/${duplicate.id}`}>Open {duplicate.number}</Link></Button>
+          </div>
+        ) : closedNotice ? (
           <div className="flex items-start gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-primary-900">
             <FileCheck2 size={16} className="mt-0.5 shrink-0" aria-hidden />
             <div>

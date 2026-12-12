@@ -44,7 +44,7 @@ export function ExceptionsList({
       error={error}
       empty={data && !list.length ? "Nothing needs action right now." : undefined}
       className="flex h-full flex-col"
-      bodyClassName="-mr-2 max-h-[560px] min-h-0 flex-1 overflow-y-auto pr-2"
+      bodyClassName="max-h-[560px] min-h-0 flex-1 overflow-y-auto"
     >
       <ul className="space-y-2">
         {shown.map((e) => {

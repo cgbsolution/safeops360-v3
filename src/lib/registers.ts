@@ -161,6 +161,8 @@ export const REGISTERS: Record<RegisterKey, RegisterSpec> = {
       { key: "analytics", label: "Analytics", href: "/ptw?tab=analytics" },
       { key: "signals", label: "Signals", href: "/ptw?tab=signals" },
       { key: "impairments", label: "Impairments", href: "/ptw?tab=impairments" },
+      // How much of each scanned paper permit was entered by hand.
+      { key: "ocr-accuracy", label: "OCR Accuracy", href: "/ptw?tab=ocr-accuracy" },
     ],
   },
   loto: {

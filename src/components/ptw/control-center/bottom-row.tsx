@@ -55,7 +55,7 @@ export function ContractorsPeople(p: P) {
       empty={d && !d.contractors.length ? "No crews on running permits." : undefined}
     >
       <div className="overflow-x-auto">
-        <Table className="min-w-[320px]">
+        <Table className="min-w-[280px]">
           <TableHeader>
             <TableRow>
               <TableHead>Contractor</TableHead>
@@ -70,7 +70,7 @@ export function ContractorsPeople(p: P) {
                 <TableCell>{c.name}</TableCell>
                 <TableCell className="text-right tabular-nums">{c.permits}</TableCell>
                 <TableCell className="text-right tabular-nums">{c.workers}</TableCell>
-                <TableCell className={cn("text-xs font-semibold", c.flagSeverity ? sev(c.flagSeverity).text : "text-slate-400")}>{c.flag ?? "—"}</TableCell>
+                <TableCell className={cn("whitespace-normal text-xs font-semibold", c.flagSeverity ? sev(c.flagSeverity).text : "text-slate-400")}>{c.flag ?? "—"}</TableCell>
               </TableRow>
             ))}
           </TableBody>

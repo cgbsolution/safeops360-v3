@@ -5,13 +5,13 @@
 import { Ban, CheckCircle2, Circle, FileScan, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { plantTimeText } from "@/lib/ptw/jsl-cwp";
+import { manualEntryText, plantTimeText, type ManualEntry } from "@/lib/ptw/jsl-cwp";
 import { cn } from "@/lib/utils";
 
 type StepState = "done" | "current" | "todo" | "stopped";
 
 export function PaperProgressCard({
-  status, paperSerialNo, digitisedBy, digitisedAt, closedFromPaper, closedAt, outcome, cancelledAt, lateSubmitted,
+  status, paperSerialNo, digitisedBy, digitisedAt, closedFromPaper, closedAt, outcome, cancelledAt, lateSubmitted, manualEntry,
 }: {
   status: string;
   paperSerialNo: string | null;
@@ -23,6 +23,8 @@ export function PaperProgressCard({
   cancelledAt: string | null;
   /** Submitted after it was closed on paper: recorded directly as closed, never open. */
   lateSubmitted?: { byName: string; at: string } | null;
+  /** How much of the scan was typed or corrected by hand (OCR Accuracy tab). */
+  manualEntry?: ManualEntry | null;
 }) {
   const closed = status === "CLOSED";
   const cancelled = status === "CANCELLED" || status === "REJECTED";
@@ -33,7 +35,8 @@ export function PaperProgressCard({
     {
       title: (paperSerialNo ? `Digitised from paper permit no. ${paperSerialNo}` : "Digitised from the paper permit")
         + (lateSubmitted ? " after it was closed" : ""),
-      detail: [digitisedBy ? `by ${digitisedBy}` : null, digitisedAt ? plantTimeText(digitisedAt) : null].filter(Boolean).join(" · "),
+      detail: [digitisedBy ? `by ${digitisedBy}` : null, digitisedAt ? plantTimeText(digitisedAt) : null,
+        manualEntry ? manualEntryText(manualEntry) : null].filter(Boolean).join(" · "),
       state: "done",
     },
     {
