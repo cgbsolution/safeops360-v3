@@ -1,0 +1,105 @@
+# Every push to main builds the frontend here and deploys it to
+# https://safeops360-jsl.azurewebsites.net (Azure App Service, Node 24).
+#
+# No secrets are stored in this repo or in GitHub. Azure trusts pushes to this
+# repo's main branch through the managed identity safeops360-jsl-github-deploy,
+# which can only touch safeops360-jsl and safeops360-jsl-api. The ids below are
+# identifiers, not credentials. App settings (BACKEND_URL, DATABASE_URL, the
+# AUTO_LOGIN_* pair, ...) live on the App Service and are not changed by a deploy.
+#
+# Database changes are NOT applied here. Run them before pushing code that needs them.
+
+name: Deploy to Azure JSL
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: azure-jsl
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build
+        env:
+          DOCKER_BUILD: "1" # next.config.js: build the standalone server
+          NODE_OPTIONS: --max-old-space-size=6144
+          NEXT_TELEMETRY_DISABLED: "1"
+          # Placeholders. The real values are read from the App Service at run time.
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          NEXTAUTH_SECRET: build-time-placeholder
+          NEXTAUTH_URL: http://localhost:3000
+        run: npm run build
+
+      - name: Package
+        run: |
+          app=.next/standalone
+          mkdir -p "$app/.next/static" "$app/public" "$app/node_modules/.prisma" "$app/node_modules/@prisma"
+          cp -r .next/static/. "$app/.next/static/"
+          cp -r public/. "$app/public/"
+          cp -r node_modules/.prisma/. "$app/node_modules/.prisma/"
+          cp -r node_modules/@prisma/. "$app/node_modules/@prisma/"
+          test -f "$app/server.js"
+          cp .next/BUILD_ID "$RUNNER_TEMP/BUILD_ID"
+          (cd "$app" && zip -qr "$RUNNER_TEMP/app.zip" .)
+          ls -lh "$RUNNER_TEMP/app.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: |
+            ${{ runner.temp }}/app.zip
+            ${{ runner.temp }}/BUILD_ID
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write # sign in to Azure without a stored password
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+
+      - uses: azure/login@v2
+        with:
+          client-id: 042d0b94-150f-42d7-964d-7fa673e5e69e
+          tenant-id: f6cf7119-d8ec-496a-b600-5894b83da261
+          subscription-id: 3e56d6e6-2f72-41ba-b5c7-f1bf397dd26d
+
+      - name: Deploy
+        run: az webapp deploy -g Safeops1 -n safeops360-jsl --src-path app.zip --type zip --only-show-errors -o none
+
+      - name: Check the new build is being served
+        run: |
+          url="https://safeops360-jsl.azurewebsites.net"
+          for i in $(seq 1 40); do
+            if curl -fsS -m 30 -o /dev/null "$url/_next/static/$(cat BUILD_ID)/_buildManifest.js" \
+              && curl -fsS -m 30 -o /dev/null "$url/login"; then
+              echo "Build $(cat BUILD_ID) is live at $url"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The new build did not come up on $url"; exit 1
