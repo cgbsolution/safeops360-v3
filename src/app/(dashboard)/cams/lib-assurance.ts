@@ -8,6 +8,8 @@
 // AUDITOR role. So a verdict is always about one person on one engagement, and
 // the same person legitimately carries different verdicts elsewhere.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type ConflictSeverity = "BLOCK" | "WARN";
 
 export type IndependenceConflict = {
@@ -355,14 +357,14 @@ export const INTEGRITY_LABEL: Record<string, string> = {
 
 export function fmtDateTime(v?: string | null): string {
   if (!v) return "—";
-  const d = new Date(v);
+  const d = parseApiDate(v);
   return Number.isNaN(d.getTime())
     ? "—"
-    : d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    : d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: APP_TIME_ZONE });
 }
 
 export function fmtDate(v?: string | null): string {
   if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { dateStyle: "medium" });
+  const d = parseApiDate(v);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: APP_TIME_ZONE });
 }

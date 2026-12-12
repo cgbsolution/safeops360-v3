@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2 } from "lucide-react";
@@ -36,7 +36,7 @@ const BASE_PSSR_ITEMS = [
 ];
 
 function fmt(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString() : "—";
+  return iso ? formatDate(iso) : "—";
 }
 
 // ── Linked standalone PSSR (Process Safety > PSSR) ───────────────────────────

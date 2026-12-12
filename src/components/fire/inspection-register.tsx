@@ -14,6 +14,7 @@ import { UserPicker } from "@/components/ui/user-picker";
 import { ALL_PLANTS, EmptyRow, ErrorBox, PlantSelect, plantParam } from "@/components/ims/shared";
 import { fireFetch, fireLabel, fmtDate, qs, type FireInspection, type FireMeta, type PlantOption } from "@/lib/fire/api";
 import { FireStatusBadge } from "./shared";
+import { parseApiDate } from "@/lib/utils";
 
 const ANY = "__any__";
 
@@ -40,7 +41,7 @@ export function InspectionRegister({
     setLoading(true);
     try {
       // dateTo is exclusive on the API: add a day so the picked date is included.
-      const toIso = to ? new Date(new Date(to).getTime() + 864e5).toISOString() : undefined;
+      const toIso = to ? new Date(parseApiDate(to).getTime() + 864e5).toISOString() : undefined;
       const r = await fireFetch<{ items: FireInspection[] }>(`/api/fire/inspections${qs({
         plantId: plantParam(plant), equipmentType: type === ANY ? undefined : type,
         result: result === ANY ? undefined : result, criticalOnly: critical, inspectorId: inspector ?? undefined,

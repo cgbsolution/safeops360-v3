@@ -8,6 +8,8 @@
 // estimate); the engagement is what happened. Everything interesting — timing
 // drift, scope variance, non-execution — lives in the gap between them.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type CycleStatus = "DRAFT" | "UNDER_REVIEW" | "APPROVED" | "ACTIVE" | "CLOSED";
 export type SlotStatus =
   | "PLANNED" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED"
@@ -379,8 +381,8 @@ export function siteText(
 
 export function fmtDate(v?: string | null): string {
   if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { dateStyle: "medium" });
+  const d = parseApiDate(v);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: APP_TIME_ZONE });
 }
 
 export function pctLabel(v: number | null | undefined): string {

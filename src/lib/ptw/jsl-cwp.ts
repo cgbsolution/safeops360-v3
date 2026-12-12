@@ -402,6 +402,28 @@ export function closedPaperNotice(sig: SigLike): string | null {
     + "If the closure boxes were read wrongly, correct them under \u201cDeclaration and signatures on the paper\u201d.";
 }
 
+/** Same rule as jsl_cwp.paper_dates_issue on the server: a paper closed on a day before it starts
+ *  has a misread date, so it is not recorded until that is corrected; signed more than a day away
+ *  from the start is only pointed out. Both values are plant-local text ("2026-12-11T12:30"). */
+export function paperDatesIssue(validFrom: string, sig: SigLike): Issue | null {
+  const start = (validFrom || "").slice(0, 10);
+  if (!start) return null;
+  const days = (keys: string[]) => keys.map((k) => String(sig[k]?.at ?? "").slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  const dmy = (d: string) => d.split("-").reverse().join("/");
+  const closed = days(CLOSURE_BOXES.map(([k]) => k)).sort().pop();
+  if (closed && closed < start) {
+    return { section: "workDescription", severity: "error", blocking: true,
+      message: `The permit starts on ${dmy(start)} but is signed as closed on ${dmy(closed)}. One of these dates was read wrongly: correct it from the paper.` };
+  }
+  const signed = days(["receiver", "issuer", "areaIncharge"]).sort();
+  const usual = signed.length ? signed.reduce((a, b) => (signed.filter((d) => d === b).length > signed.filter((d) => d === a).length ? b : a)) : null;
+  if (usual && Math.abs(Date.parse(start) - Date.parse(usual)) > 86_400_000) {
+    return { section: "workDescription", severity: "warning",
+      message: `The permit starts on ${dmy(start)} but is signed on ${dmy(usual)}. Check both dates against the paper.` };
+  }
+  return null;
+}
+
 /** Same rule as jsl_cwp.paper_stage on the server (which decides; this only previews). A paper
  *  permit is run on paper and never goes through the approval steps in the tool: it starts
  *  Active (issued on paper). CLOSED = the closure is already signed or dated on the paper: it

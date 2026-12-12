@@ -3,6 +3,8 @@
 // backendFetch("/api/cams/..."); client components mutate via fetch("/api/cams/...")
 // through the catch-all proxy.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 // ── enums / option lists ──────────────────────────────────────────────────
 export const ENGAGEMENT_TYPES = [
   { value: "INTERNAL_AUDIT", label: "Internal Audit" },
@@ -94,9 +96,9 @@ export function labelize(token: string | null | undefined): string {
 
 export function fmtDate(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const dt = typeof d === "string" ? new Date(d) : d;
+  const dt = typeof d === "string" ? parseApiDate(d) : d;
   if (isNaN(dt.getTime())) return "—";
-  return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 export function engagementTypeLabel(v: string): string {

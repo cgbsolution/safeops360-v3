@@ -30,6 +30,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { HazardCombobox, hazardCategoryLabel, type LibraryHazard } from "@/components/hira/hazard-combobox";
+import { formatDate } from "@/lib/utils";
 
 type Likelihood = { id: string; score: number; label: string; description: string };
 type Severity = { id: string; score: number; label: string; description: string };
@@ -2054,7 +2055,7 @@ export function EntryEditor({
 
               {entry.alarpDemonstratedAt && alarpStatus === "DEMONSTRATED" && (
                 <div className="text-[11px] text-slate-500">
-                  Last signed off {new Date(entry.alarpDemonstratedAt).toLocaleDateString()}.
+                  Last signed off {formatDate(entry.alarpDemonstratedAt)}.
                 </div>
               )}
             </div>
@@ -2082,7 +2083,7 @@ export function EntryEditor({
                   <div className="mt-2 rounded border border-rose-300 bg-white px-2.5 py-2 text-xs text-rose-900">
                     <span className="font-semibold">⚠ Override in force</span>
                     {overrideExpiresAt && (
-                      <> — expires {new Date(overrideExpiresAt).toLocaleDateString()}, then auto-flags for review.</>
+                      <> — expires {formatDate(overrideExpiresAt)}, then auto-flags for review.</>
                     )}
                     {entry.unacceptableOverrideJustification && (
                       <div className="mt-1 text-rose-800 italic">“{entry.unacceptableOverrideJustification}”</div>
@@ -2519,10 +2520,10 @@ export function EntryEditor({
       <Section collapsible defaultOpen={false} title="9 — Review Metadata">
         <Grid>
           <ReadField label="Last reviewed">
-            {entry.lastReviewedAt ? new Date(entry.lastReviewedAt).toLocaleDateString() : "Not yet reviewed"}
+            {entry.lastReviewedAt ? formatDate(entry.lastReviewedAt) : "Not yet reviewed"}
           </ReadField>
           <ReadField label="Next review due">
-            {entry.nextReviewDue ? new Date(entry.nextReviewDue).toLocaleDateString() : "—"}
+            {entry.nextReviewDue ? formatDate(entry.nextReviewDue) : "—"}
           </ReadField>
           <ReadField label="Review count">{entry.reviewCount}</ReadField>
           <ReadField label="Last review type">{entry.lastReviewType ?? "—"}</ReadField>

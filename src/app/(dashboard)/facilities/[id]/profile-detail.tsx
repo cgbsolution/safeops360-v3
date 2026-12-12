@@ -14,7 +14,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE, plantToday } from "@/lib/utils";
 import { TriggerAuditButton } from "./trigger-audit-button";
 import {
   BUILDING_TYPES,
@@ -1597,7 +1597,7 @@ function RollupBlock({ block, periodRef }: { block?: FacilityMetricBlock | null;
       <p className="text-xs text-slate-400">
         {block.caption}
         {block.domainKey === "operationalRisk" && block.lastRefreshedAt
-          ? ` · live as of ${new Date(block.lastRefreshedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+          ? ` · live as of ${parseApiDate(block.lastRefreshedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE })}`
           : periodRef
           ? ` · as of ${periodRef}`
           : ""}
@@ -2115,7 +2115,7 @@ function EquipmentTab({ profile }: { profile: FactoryProfileDetail }) {
     // Default the inspection date to today + pre-fill the inspector with the
     // logged-in user's name (build-spec §Change 3).
     setInsp({
-      inspectionDate: new Date().toISOString().slice(0, 10),
+      inspectionDate: plantToday(),
       inspectorName: (session?.user as any)?.name ?? "",
       result: "PASS",
       findings: "",

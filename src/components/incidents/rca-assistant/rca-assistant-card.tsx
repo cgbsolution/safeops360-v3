@@ -34,7 +34,7 @@ import {
   Zap,
   Eye
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate } from "@/lib/utils";
 
 import { ResultPanel } from "./result-panel";
 import { DecisionPanel } from "./decision-panel";
@@ -184,7 +184,7 @@ export function RcaAssistantCard(props: RcaAssistantCardProps) {
         // Don't clobber an invocation the user just started.
         setInvocation((cur) => cur ?? inv);
         if (inv.status === "RUNNING") {
-          startTimeRef.current = inv.invokedAt ? new Date(inv.invokedAt).getTime() : Date.now();
+          startTimeRef.current = inv.invokedAt ? parseApiDate(inv.invokedAt).getTime() : Date.now();
           const token = { cancelled: false };
           pollAbortRef.current = token;
           pollUntilDone(inv.id, token);

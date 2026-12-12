@@ -19,6 +19,7 @@ import { ObservationAnalyticsPanels } from "@/components/observations/analytics-
 import { buildHeroFromRecords } from "@/lib/insight-hero-from-records";
 import { fetchInsights } from "@/lib/insights";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -143,7 +144,7 @@ export default async function EaiStudiesPage(
   const eaiOpen = studies.filter((s) => !EAI_DONE.includes(s.status));
   const eaiHero = buildHeroFromRecords(
     studies.map((s) => ({
-      date: new Date(s.initiatedAt),
+      date: parseApiDate(s.initiatedAt),
       open: !EAI_DONE.includes(s.status),
       severity: s.status,
       group: s.scopeType || "Plant-wide"
@@ -174,7 +175,7 @@ export default async function EaiStudiesPage(
     .sort((a, b) => b.count - a.count);
   const eaiStatusAgg = new Map<string, { count: number; totalDays: number }>();
   eaiOpen.forEach((s) => {
-    const days = Math.max(0, Math.floor((eNow - new Date(s.initiatedAt).getTime()) / 86_400_000));
+    const days = Math.max(0, Math.floor((eNow - parseApiDate(s.initiatedAt).getTime()) / 86_400_000));
     const e = eaiStatusAgg.get(s.status) ?? { count: 0, totalDays: 0 };
     e.count += 1;
     e.totalDays += days;
@@ -301,7 +302,7 @@ export default async function EaiStudiesPage(
                   </TableCell>
                   <TableCell className="px-4 py-3 text-slate-700">
                     {s.nextScheduledReviewDate
-                      ? new Date(s.nextScheduledReviewDate).toLocaleDateString()
+                      ? formatDate(s.nextScheduledReviewDate)
                       : "—"}
                   </TableCell>
                 </TableRow>

@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AttendanceCapture } from "@/components/training/attendance-capture";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, parseApiDate } from "@/lib/utils";
 
 const ALLOWED_TRAINER_ROLES = [
   "TRAINER",
@@ -93,11 +93,11 @@ export function ScheduleSessionsBlock({
                   )}
                 </div>
                 <div className="text-xs text-slate-500">
-                  {formatDateTime(new Date(s.startTime))} → {formatDateTime(new Date(s.endTime))}
+                  {formatDateTime(parseApiDate(s.startTime))} → {formatDateTime(parseApiDate(s.endTime))}
                 </div>
                 {s.conductedAt && (
                   <div className="text-[11px] text-emerald-700">
-                    Captured at {formatDateTime(new Date(s.conductedAt))}
+                    Captured at {formatDateTime(parseApiDate(s.conductedAt))}
                   </div>
                 )}
               </div>

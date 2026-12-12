@@ -4,6 +4,7 @@ import { backendFetch, BackendError } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
 import { AccessRestricted } from "@/components/access-restricted";
 import { VersionDiff } from "./version-diff";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +115,7 @@ export default async function HiraEntryHistoryPage(
                         </span>
                       </div>
                       <div className="text-xs text-slate-500 mt-1">
-                        {new Date(v.createdAt).toLocaleString()}
+                        {formatDateTime(v.createdAt)}
                       </div>
                       <div className="text-xs text-slate-700 mt-1 line-clamp-2">
                         {v.changeReason}

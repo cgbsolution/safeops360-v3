@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCopilotForm } from "@/components/copilot/use-copilot-form";
+import { plantToday } from "@/lib/utils";
 
 const INPUT =
   "flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600";
@@ -57,7 +58,7 @@ export function ManualCapaForm({
   const [problemDescription, setProblemDescription] = useState("");
   const [problemImpact, setProblemImpact] = useState("");
   const [detectionMethod, setDetectionMethod] = useState("");
-  const [detectedAt, setDetectedAt] = useState(new Date().toISOString().slice(0, 10));
+  const [detectedAt, setDetectedAt] = useState(plantToday());
   const [primaryCategory, setPrimaryCategory] = useState("PROCESS");
   const [subCategoryCode, setSubCategoryCode] = useState("");
   const [actionType, setActionType] = useState("CORRECTIVE_AND_PREVENTIVE");

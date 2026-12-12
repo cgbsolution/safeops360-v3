@@ -6,6 +6,7 @@ import { ClipboardCheck, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header";
+import { formatDate } from "@/lib/utils";
 
 const STATUS_BADGE: Record<string, string> = {
   SCHEDULED: "bg-slate-100 text-slate-700 border-slate-200",
@@ -63,7 +64,7 @@ const columns: ColumnDef<InboxRow>[] = [
   {
     accessorKey: "scheduledDate",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Scheduled" />,
-    cell: ({ row }) => <span className="text-xs">{new Date(row.original.scheduledDate).toLocaleDateString()}</span>,
+    cell: ({ row }) => <span className="text-xs">{formatDate(row.original.scheduledDate)}</span>,
     sortingFn: "datetime",
     size: 110
   },

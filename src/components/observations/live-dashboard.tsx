@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Select, SelectItem } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE, formatTime } from "@/lib/utils";
 import { apiJson, humanize, qs, type Bucket, type LiveDashboard } from "@/lib/observation-reporting/api";
 
 const REFRESH_MS = 60_000;
@@ -164,7 +164,7 @@ export function ObservationLiveDashboard({ plants, defaultPlantId }: { plants: P
   }, [load]);
 
   const d = data;
-  const trend = (d?.trend ?? []).map((t) => ({ ...t, label: new Date(`${t.date}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) }));
+  const trend = (d?.trend ?? []).map((t) => ({ ...t, label: parseApiDate(`${t.date}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: APP_TIME_ZONE }) }));
   const unsafeTotal = d ? d.actVsCondition.unsafeAct + d.actVsCondition.unsafeCondition : 0;
 
   return (
@@ -190,7 +190,7 @@ export function ObservationLiveDashboard({ plants, defaultPlantId }: { plants: P
         {d && (
           <span className="ml-auto flex items-center gap-1.5 text-[11px] text-slate-500">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-            Updated {new Date(d.generatedAt).toLocaleTimeString("en-IN")} · auto-refresh 60 s
+            Updated {formatTime(d.generatedAt)} · auto-refresh 60 s
           </span>
         )}
       </div>
@@ -300,7 +300,7 @@ export function ObservationLiveDashboard({ plants, defaultPlantId }: { plants: P
                               <span className="font-semibold text-slate-900">{o.number}</span>
                               <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", SEV_BADGE[o.severity] ?? SEV_BADGE.LOW)}>{humanize(o.severity)}</span>
                               <span className="text-slate-500">{humanize(o.type)} · {o.categoryLabel}</span>
-                              <span className="ml-auto text-[11px] text-slate-400">{o.createdAt ? new Date(o.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}</span>
+                              <span className="ml-auto text-[11px] text-slate-400">{o.createdAt ? parseApiDate(o.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }) : ""}</span>
                             </div>
                             <p className="mt-0.5 line-clamp-2 whitespace-normal text-xs text-slate-600">{o.description}</p>
                             <p className="mt-0.5 text-[11px] text-slate-400">

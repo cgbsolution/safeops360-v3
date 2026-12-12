@@ -3,6 +3,8 @@
 // specification has not been supplied yet; every SAS-specific fact is endpoint
 // configuration edited on /configuration/integrations.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export { apiJson, qs } from "@/lib/observation-reporting/api";
 
 export type MappingRow = {
@@ -136,5 +138,5 @@ export const LOG_TONE: Record<string, string> = {
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return parseApiDate(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 }

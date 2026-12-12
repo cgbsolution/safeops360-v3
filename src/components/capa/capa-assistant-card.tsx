@@ -32,7 +32,7 @@ import {
   X as XIcon,
   CircleDashed
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate } from "@/lib/utils";
 
 const POLL_INTERVAL_MS = 2500;
 const POLL_MAX_MS = 180_000;
@@ -101,7 +101,7 @@ export function CapaAssistantCard({ capaId }: { capaId: string }) {
         if (!inv || !inv.id || cancelled) return;
         setInvocation((cur) => cur ?? inv);
         if (inv.status === "RUNNING") {
-          startTimeRef.current = inv.invokedAt ? new Date(inv.invokedAt).getTime() : Date.now();
+          startTimeRef.current = inv.invokedAt ? parseApiDate(inv.invokedAt).getTime() : Date.now();
           const token = { cancelled: false };
           pollAbortRef.current = token;
           pollUntilDone(inv.id, token);

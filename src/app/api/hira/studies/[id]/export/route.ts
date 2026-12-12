@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { backendFetch, BackendError } from "@/lib/backend/fetch";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -142,15 +143,15 @@ export async function GET(
         ["Methodology", detail.riskMatrix ? `${detail.riskMatrix.name} (${detail.riskMatrix.code})` : ""],
         ["Team Leader", detail.teamLeaderName ?? ""],
         ["Status", detail.study.status],
-        ["Initiated", new Date(detail.study.initiatedAt).toLocaleDateString()],
+        ["Initiated", formatDate(detail.study.initiatedAt)],
         [
           "Effective From",
-          detail.study.effectiveFrom ? new Date(detail.study.effectiveFrom).toLocaleDateString() : ""
+          detail.study.effectiveFrom ? formatDate(detail.study.effectiveFrom) : ""
         ],
         [
           "Next Scheduled Review",
           detail.study.nextScheduledReviewDate
-            ? new Date(detail.study.nextScheduledReviewDate).toLocaleDateString()
+            ? formatDate(detail.study.nextScheduledReviewDate)
             : ""
         ],
         ["Review Frequency", detail.study.reviewFrequency],
@@ -277,8 +278,8 @@ export async function GET(
             .map((r) => `${r.regulation}${r.section ? " " + r.section : ""}`)
             .join("; "),
           status: e.status,
-          lastReviewed: e.lastReviewedAt ? new Date(e.lastReviewedAt).toLocaleDateString() : "",
-          nextReview: e.nextReviewDue ? new Date(e.nextReviewDue).toLocaleDateString() : ""
+          lastReviewed: e.lastReviewedAt ? formatDate(e.lastReviewedAt) : "",
+          nextReview: e.nextReviewDue ? formatDate(e.nextReviewDue) : ""
         });
         row.alignment = { vertical: "top", wrapText: true };
 

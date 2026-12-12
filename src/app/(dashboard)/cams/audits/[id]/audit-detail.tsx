@@ -12,7 +12,7 @@ import {
   ChevronDown, ChevronRight, Camera, Loader2, ShieldCheck, Trash2, Users2,
   MessageSquare, RotateCcw, ArrowUpCircle, FileWarning, Building2, ListChecks,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, plantToday } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -974,7 +974,7 @@ function RespondForm({ auditId, r, routedToMe, onChanged }: { auditId: string; r
   const { toast } = useToast();
   const code = r.checkpointCode;
   const [actionTaken, setActionTaken] = useState("");
-  const [actionDate, setActionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [actionDate, setActionDate] = useState(plantToday());
   const [photos, setPhotos] = useState<StoredPhoto[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);

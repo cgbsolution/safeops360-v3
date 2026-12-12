@@ -14,6 +14,7 @@ import {
   XCircle,
   Shield,
 } from "lucide-react";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,7 @@ function docStatusIcon(status: string) {
 
 function fmtDate(d: string | null): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return parseApiDate(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 function tierInfo(score: number | null): { label: string; cls: string; barCls: string } {

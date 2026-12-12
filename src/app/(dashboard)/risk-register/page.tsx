@@ -18,6 +18,7 @@ import { ObservationAnalyticsPanels } from "@/components/observations/analytics-
 import { buildHeroFromRecords } from "@/lib/insight-hero-from-records";
 import { fetchInsights } from "@/lib/insights";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -129,7 +130,7 @@ export default async function CombinedRiskRegisterPage(props: {
   const rrNow = Date.now();
   const rrHero = buildHeroFromRecords(
     data.items.map((r) => ({
-      date: new Date(r.updatedAt),
+      date: parseApiDate(r.updatedAt),
       open: true,
       severity: r.residualRiskOrImpactLevel || r.initialRiskOrImpactLevel,
       group: r.type
@@ -159,7 +160,7 @@ export default async function CombinedRiskRegisterPage(props: {
     .sort((a, b) => b.count - a.count);
   const rrStatusAgg = new Map<string, { count: number; totalDays: number }>();
   data.items.forEach((r) => {
-    const days = Math.max(0, Math.floor((rrNow - new Date(r.updatedAt).getTime()) / 86_400_000));
+    const days = Math.max(0, Math.floor((rrNow - parseApiDate(r.updatedAt).getTime()) / 86_400_000));
     const e = rrStatusAgg.get(r.status) ?? { count: 0, totalDays: 0 };
     e.count += 1;
     e.totalDays += days;
@@ -315,12 +316,12 @@ export default async function CombinedRiskRegisterPage(props: {
                   </TableCell>
                   <TableCell className="px-4 py-2 text-xs text-slate-700">
                     {row.lastReviewedAt
-                      ? new Date(row.lastReviewedAt).toLocaleDateString()
+                      ? formatDate(row.lastReviewedAt)
                       : "—"}
                   </TableCell>
                   <TableCell className="px-4 py-2 text-xs text-slate-700">
                     {row.nextReviewDue
-                      ? new Date(row.nextReviewDue).toLocaleDateString()
+                      ? formatDate(row.nextReviewDue)
                       : "—"}
                   </TableCell>
                 </TableRow>

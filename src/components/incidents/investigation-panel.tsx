@@ -38,7 +38,7 @@ import {
   Wrench, Brain, ClipboardList, IndianRupee, Shield, Send, Trash2,
   type LucideIcon
 } from "lucide-react";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, plantToday, plantNow, parseApiDate, formatDate } from "@/lib/utils";
 
 type Capa = {
   id: string;
@@ -502,7 +502,7 @@ function CapasTab({ capas, loading, plantId, rootCauses, onAdd, onDelete }: {
   const [type, setType] = useState<"CORRECTIVE" | "PREVENTIVE">("CORRECTIVE");
   const [rootCauseAddressed, setRootCauseAddressed] = useState<string>("");
   const [ownerId, setOwnerId] = useState<string | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
   const [targetDate, setTargetDate] = useState(today);
   const [busy, setBusy] = useState(false);
 
@@ -640,7 +640,7 @@ function TimelineTab({ incidentId }: { incidentId: string }) {
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 16);
+  const today = plantNow();
   const [timestamp, setTimestamp] = useState(today);
   const [description, setDescription] = useState("");
   const [source, setSource] = useState<string>("WITNESS");
@@ -1597,7 +1597,7 @@ function StatutoryTab({ incidentId }: { incidentId: string }) {
     );
   }
 
-  const deadline = state.statutoryDeadline ? new Date(state.statutoryDeadline) : null;
+  const deadline = state.statutoryDeadline ? parseApiDate(state.statutoryDeadline) : null;
   const overdue = deadline && deadline.getTime() < Date.now();
 
   const regs = [
@@ -1619,7 +1619,7 @@ function StatutoryTab({ incidentId }: { incidentId: string }) {
           <Shield size={14} className="mt-0.5 flex-shrink-0" />
           <div>
             <div className="font-semibold">
-              Deadline: {deadline.toLocaleString()}
+              Deadline: {formatDateTime(deadline)}
               {overdue && " — OVERDUE"}
             </div>
             <div className="text-xs">
@@ -1638,7 +1638,7 @@ function StatutoryTab({ incidentId }: { incidentId: string }) {
               <div className="text-sm font-semibold text-slate-800">{r.label}</div>
               {r.submitted ? (
                 <div className="text-xs text-emerald-700 mt-0.5">
-                  ✓ Submitted{r.date && ` on ${new Date(r.date).toLocaleDateString()}`}
+                  ✓ Submitted{r.date && ` on ${formatDate(r.date)}`}
                   {r.ref && <span className="ml-2 font-mono text-slate-500">(ref: {r.ref})</span>}
                 </div>
               ) : (

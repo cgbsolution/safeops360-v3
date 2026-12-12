@@ -9,6 +9,8 @@
 
 // ─── Assignments ────────────────────────────────────────────────────────────
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type AssignmentStatus =
   | "assigned"
   | "in_progress"
@@ -300,9 +302,9 @@ export const SEVERITY_THRESHOLDS = ["HIGH", "CRITICAL"] as const;
 
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return "—";
-  const dt = new Date(d);
+  const dt = parseApiDate(d);
   if (Number.isNaN(dt.getTime())) return "—";
-  return dt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return dt.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 export function labelize(s: string | null | undefined): string {

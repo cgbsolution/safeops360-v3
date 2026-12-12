@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import ExcelJS from "exceljs";
 import { authOptions } from "@/lib/auth";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
     sheet.mergeCells(titleRow.number, 1, titleRow.number, columns.length);
 
     const stampRow = sheet.addRow([
-      `${rows.length} selected row${rows.length === 1 ? "" : "s"} · exported ${new Date().toLocaleString("en-IN")}`
+      `${rows.length} selected row${rows.length === 1 ? "" : "s"} · exported ${formatDateTime(new Date())}`
     ]);
     stampRow.font = { size: 9, color: { argb: "FF64748B" } };
     sheet.mergeCells(stampRow.number, 1, stampRow.number, columns.length);

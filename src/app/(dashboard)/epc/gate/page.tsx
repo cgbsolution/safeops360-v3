@@ -25,6 +25,7 @@ import {
   TableHead,
   TableCell,
 } from "@/components/ui/table";
+import { parseApiDate, APP_TIME_ZONE, formatDateTime } from "@/lib/utils";
 
 type Site = { id: string; siteName: string; siteCode: string };
 
@@ -125,9 +126,9 @@ function CheckRow({ check }: { check: CheckItem }) {
 }
 
 function fmtDateTime(d: string): string {
-  return new Date(d).toLocaleString("en-IN", {
+  return parseApiDate(d).toLocaleString("en-IN", {
     day: "numeric", month: "short",
-    hour: "2-digit", minute: "2-digit",
+    hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE,
   });
 }
 
@@ -220,7 +221,7 @@ export default function GateClearancePage() {
           </h1>
           <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
             <Clock size={11} />
-            {now.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            {now.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE })}
           </p>
         </div>
         {selectedSite && (
@@ -348,7 +349,7 @@ export default function GateClearancePage() {
                   {result.gatePassValidUntil && (
                     <div className="text-right">
                       <p className="text-xs text-slate-500">Valid until</p>
-                      <p className="text-sm font-semibold text-slate-800">{result.gatePassValidUntil}</p>
+                      <p className="text-sm font-semibold text-slate-800">{formatDateTime(result.gatePassValidUntil)}</p>
                     </div>
                   )}
                 </div>
@@ -366,9 +367,9 @@ export default function GateClearancePage() {
                   <p className="text-xs text-slate-400 mt-0.5">
                     Valid until{" "}
                     {result.gatePassValidUntil
-                      ? new Date(result.gatePassValidUntil).toLocaleTimeString("en-IN", {
+                      ? parseApiDate(result.gatePassValidUntil).toLocaleTimeString("en-IN", {
                           hour: "2-digit",
-                          minute: "2-digit",
+                          minute: "2-digit", timeZone: APP_TIME_ZONE,
                         })
                       : "end of shift"}
                   </p>

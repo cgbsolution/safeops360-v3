@@ -22,7 +22,7 @@ import { CRISIS_STATUS_CHIP, SEVERITY_LABEL, type CrisisDetail } from "@/app/(da
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 const LOG_TYPES = ["DECISION", "ACTION", "COMMUNICATION", "STATUS_UPDATE"] as const;
 
@@ -40,7 +40,7 @@ function cacheKey(id: string) {
 
 function fmtTime(d: string): string {
   try {
-    return new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    return parseApiDate(d).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
   } catch {
     return d;
   }
@@ -109,8 +109,8 @@ export function CrisisWorkspace({
     );
   }
 
-  const activatedMs = new Date(crisis.activatedAt).getTime();
-  const elapsedMs = crisis.standDownAt ? new Date(crisis.standDownAt).getTime() - activatedMs : now - activatedMs;
+  const activatedMs = parseApiDate(crisis.activatedAt).getTime();
+  const elapsedMs = crisis.standDownAt ? parseApiDate(crisis.standDownAt).getTime() - activatedMs : now - activatedMs;
   const elapsedHours = elapsedMs / 3_600_000;
 
   return (

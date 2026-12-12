@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, Layers } from "lucide-react";
 import { INK, NAVY, STATUS } from "@/lib/design/midnight";
 import type { EngineSignal, SignalSeverity } from "@/lib/signal-engine";
+import { formatDate } from "@/lib/utils";
 
 /**
  * Severity → the Midnight Executive reserved status scale.
@@ -132,7 +133,7 @@ export function SignalCard({
         <span>·</span>
         <span>confidence {Math.round(signal.confidence * 100)}%</span>
         <span>·</span>
-        <span>computed {signal.computedAt.slice(0, 10)}</span>
+        <span>computed {formatDate(signal.computedAt)}</span>
       </div>
 
       {signal.evidence.length > 0 && (

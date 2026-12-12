@@ -3,8 +3,8 @@
 // The JSL Hisar Common Work Permit, on screen, in the paper's order:
 //   front  — header, type of work, work description (with department and
 //            contractor / agency on the final form), safety checks 1–13,
-//            LOTO / isolation, gas test log, persons on the job, declaration,
-//            "Very Important" notes
+//            LOTO / isolation, gas test log, persons on the job, declaration
+//            (the "Very Important" and emergency notices: FormAlerts, jsl-alerts.tsx)
 //   back   — precautions checklist: block A always + one block per type ticked
 // The wording comes from the definition the server sends (the final form for a
 // new permit), so this file holds no check or checklist text of its own.
@@ -21,7 +21,7 @@
 // (POST /api/ptw/formats/jsl/check) and submits.
 
 import { Fragment, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Plus, Star, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Plus, Star, Trash2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +40,6 @@ import { cn } from "@/lib/utils";
 import {
   CHECKLIST_SIGNATURE_KEYS,
   LOW_CONFIDENCE,
-  SECTION_LABEL,
   SIGNATURE_KEYS,
   STAGE_LABEL,
   applicableBlocks,
@@ -417,9 +416,6 @@ export function JslPermitForm({
       </Section>
 
       {mode === "paper" && <PaperClosure def={def} draft={draft} set={set} />}
-
-      <ImportantNotes def={def} />
-      <EmergencyNote def={def} />
     </div>
   );
 }
@@ -995,19 +991,6 @@ export function HandoverRules({ def }: { def: JslDefinition }) {
   );
 }
 
-/** "Very Important:" at the foot of the front (final form). */
-export function ImportantNotes({ def }: { def: JslDefinition }) {
-  if (!def.importantNotes?.length) return null;
-  return (
-    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <div className="font-medium">Very important</div>
-      <ol className="mt-1 list-decimal space-y-1 pl-5 text-xs">
-        {def.importantNotes.map((n) => <li key={n}>{n}</li>)}
-      </ol>
-    </div>
-  );
-}
-
 /** "Department:-": picked from the plant's departments in the tool; on a paper permit, as
  *  written (and linked to a department when the name matches one). */
 function DepartmentField({ mode, f, departments, text, linkedId, onChange }: {
@@ -1079,69 +1062,6 @@ function ContractorField({ f, contractors, text, linkedId, onChange }: {
           <Input value={text} maxLength={160} aria-label="Contractor / agency name" onChange={(e) => onChange(e.target.value, null)} />
         </div>
       )}
-    </div>
-  );
-}
-
-export function EmergencyNote({ def }: { def: JslDefinition }) {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">
-      <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-      <div>
-        <div>{def.emergencyNote}</div>
-        {def.emergencyContacts.length > 0 && (
-          <div className="mt-0.5 text-xs">
-            {def.emergencyContacts.map((c) => `${c.unit}: ${c.numbers.join(" / ")}`).join(" · ")}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The server's issue list, grouped by section. */
-export function IssueList({ issues, checking, verified = true }: {
-  issues: Issue[];
-  checking?: boolean;
-  /** False until the server has checked the draft at least once. */
-  verified?: boolean;
-}) {
-  const errs = issues.filter((i) => i.severity === "error");
-  const warns = issues.filter((i) => i.severity === "warning");
-  if (!issues.length && (!verified || checking)) {
-    return (
-      <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-        {checking ? "Checking the form…" : "The form could not be checked just now. It is checked again when you submit."}
-      </div>
-    );
-  }
-  if (!issues.length) {
-    return (
-      <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-        <CheckCircle2 size={16} /> The form is complete.
-        {checking && <span className="text-xs font-normal text-emerald-700">Checking the form again…</span>}
-      </div>
-    );
-  }
-  const grouped = issuesBySection([...errs, ...warns]);
-  return (
-    <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <div className="font-medium">
-        {errs.length ? `${errs.length} thing${errs.length === 1 ? "" : "s"} to complete` : "Points for the issuer to note"}
-        {warns.length && errs.length ? ` · ${warns.length} to note` : ""}
-        {/* The list below is the last answer; say so while the latest change is being checked. */}
-        {checking && <span className="ml-2 text-xs font-normal text-amber-700">Checking the form again…</span>}
-      </div>
-      {Object.entries(grouped).map(([section, list]) => (
-        <div key={section}>
-          <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">{SECTION_LABEL[section] ?? section}</div>
-          <ul className="list-disc space-y-0.5 pl-5 text-xs">
-            {list.map((i, n) => (
-              <li key={n} className={cn(i.severity === "warning" && "text-slate-700")}>{i.message}</li>
-            ))}
-          </ul>
-        </div>
-      ))}
     </div>
   );
 }

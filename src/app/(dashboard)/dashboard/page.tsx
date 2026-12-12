@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ConfigurableDashboard, type LayoutItem } from "@/components/dashboard/configurable-dashboard";
 import { WIDGET_BY_ID, type WidgetSpan } from "@/lib/dashboard/widget-catalog";
 import { presetForRole, presetLayout } from "@/lib/dashboard/presets";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 // The dashboard is now a per-user configurable surface (UI Depth sprint,
 // Deliverable 3). The server resolves the saved layout (or seeds the
@@ -76,7 +77,7 @@ export default async function DashboardPage() {
   const isAdmin = !!role && ADMIN_ROLES.has(role);
   const canPickPlant = !role || GROUP_WIDE_ROLES.has(role);
   const plants = canPickPlant ? await prisma.plant.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
-  const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: APP_TIME_ZONE });
 
   return (
     <ConfigurableDashboard

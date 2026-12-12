@@ -33,7 +33,7 @@ import {
   ShieldCheck, ShieldAlert, Users, Search, X, ExternalLink, Settings2,
   FileClock, CheckCircle2, Info,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -398,8 +398,8 @@ function EventCard({ event }: { event: IndependenceEventRow }) {
           </span>
         )}
         <span className="ml-auto text-[11px] text-slate-400">
-          {event.occurredAt ? new Date(event.occurredAt).toLocaleString("en-IN", {
-            dateStyle: "medium", timeStyle: "short",
+          {event.occurredAt ? parseApiDate(event.occurredAt).toLocaleString("en-IN", {
+            dateStyle: "medium", timeStyle: "short", timeZone: APP_TIME_ZONE,
           }) : "—"}
         </span>
       </div>

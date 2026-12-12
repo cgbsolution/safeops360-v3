@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────
 
 import { prisma } from "@/lib/prisma";
-import { humanize } from "@/lib/utils";
+import { humanize, APP_TIME_ZONE } from "@/lib/utils";
 import type { PlantWhere } from "./scope";
 import { last12Months, monthsInRange, bucketCounts, monthBounds, avgDaysBetween } from "./strip";
 import { ltifr, trir, NO_INJURIES, type InjuryCounts } from "@/lib/manhours/frequency-rates";
@@ -412,7 +412,7 @@ export async function loadWidgetData(id: string, ctx: WidgetCtx): Promise<unknow
       for (let i = 5; i >= 0; i--) {
         const start = new Date(nowDate.getFullYear(), nowDate.getMonth() - i, 1);
         const end = new Date(nowDate.getFullYear(), nowDate.getMonth() - i + 1, 1);
-        months.push({ label: start.toLocaleDateString("en-IN", { month: "short" }), start, end, high: 0, medium: 0, low: 0 });
+        months.push({ label: start.toLocaleDateString("en-IN", { month: "short", timeZone: APP_TIME_ZONE }), start, end, high: 0, medium: 0, low: 0 });
       }
       let high = 0;
       let medium = 0;

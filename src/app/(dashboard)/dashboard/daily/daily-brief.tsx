@@ -38,7 +38,7 @@ import type {
   DailyBriefPayload,
   ScoreComponents,
 } from "@/lib/daily-brief/types";
-import { cn } from "@/lib/utils";
+import { cn, APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 
@@ -81,7 +81,7 @@ function tierOf(a: AlertOut): BriefTier {
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "";
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const mins = Math.max(0, Math.round((Date.now() - parseApiDate(iso).getTime()) / 60000));
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.round(mins / 60);
@@ -164,7 +164,7 @@ export function DailyBrief({ initial }: { initial: DailyBriefPayload }) {
   // Backend already ranks by Brief Priority Score + applies the role lens; keep
   // that order, only drop cards muted inside their window client-side.
   const visible = useMemo(
-    () => data.feed.filter((a) => !(a.status === "muted" && a.mutedUntil && new Date(a.mutedUntil) > new Date())),
+    () => data.feed.filter((a) => !(a.status === "muted" && a.mutedUntil && parseApiDate(a.mutedUntil) > new Date())),
     [data.feed],
   );
   // The alarm chip reports the SCOPE, not the current view. `tierOf` is a
@@ -196,7 +196,7 @@ export function DailyBrief({ initial }: { initial: DailyBriefPayload }) {
               Daily Brief{site ? ` — ${site.name.split("—")[0].trim()}` : execView || multiSite ? " — All sites" : ""}
             </h1>
             <p className="mt-1 text-sm text-white/70">
-              {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+              {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: APP_TIME_ZONE })}
               <span className="mx-2">·</span>
               <RefreshCw className="mr-1 inline h-3.5 w-3.5" />
               refreshed {timeAgo(refreshedAt)}

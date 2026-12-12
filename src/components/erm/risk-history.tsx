@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 // ── Risk audit-trail timeline ────────────────────────────────────────────────
 // GET /api/erm/risks/{riskId}/history → { entries: [...], total }
@@ -47,12 +48,12 @@ function dotClass(action: string): string {
 
 function fmtWhen(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("en-IN", {
+    return parseApiDate(iso).toLocaleString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
       hour: "2-digit",
-      minute: "2-digit",
+      minute: "2-digit", timeZone: APP_TIME_ZONE,
     });
   } catch {
     return iso;

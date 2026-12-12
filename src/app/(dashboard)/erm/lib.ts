@@ -4,6 +4,8 @@
 //
 // Types mirror app/schemas/erm.py (the API contract).
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type Band = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export const BANDS: Band[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
@@ -423,7 +425,7 @@ export type BoardPack = {
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return "—";
   try {
-    return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    return parseApiDate(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
   } catch {
     return "—";
   }

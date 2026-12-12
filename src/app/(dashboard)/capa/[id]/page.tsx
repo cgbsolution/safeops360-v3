@@ -15,6 +15,7 @@ import { PanelBoundary } from "@/components/ui/panel-boundary";
 import { UserRefLabel, type UserDirectory } from "@/lib/users/user-ref";
 import { markRecordTasksReadForViewer } from "@/lib/workflow/read-state";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { formatDate, formatDateTime, parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -275,7 +276,7 @@ function ExecutionTab({ capa, capaId }: { capa: CapaOut; capaId: string }) {
                       {a.description}
                     </div>
                     <div className="text-[10px] text-slate-500 mt-1">
-                      {a.actionType.replace(/_/g, " ")} · due {new Date(a.dueDate).toLocaleDateString()}
+                      {a.actionType.replace(/_/g, " ")} · due {formatDate(a.dueDate)}
                     </div>
                     {a.evidenceOfCompletion && (
                       <div className="text-[10px] text-slate-600 mt-1 pl-2 border-l-2 border-emerald-300">
@@ -301,7 +302,7 @@ function ClosureTab({ capa }: { capa: CapaOut }) {
         <DefList
           items={[
             ["Current state", capa.state.replace(/_/g, " ")],
-            ["Closed at", capa.closedAt ? new Date(capa.closedAt).toLocaleString() : "Not closed yet"]
+            ["Closed at", capa.closedAt ? formatDateTime(capa.closedAt) : "Not closed yet"]
           ]}
         />
         {capa.state === "VERIFIED" && (
@@ -313,12 +314,12 @@ function ClosureTab({ capa }: { capa: CapaOut }) {
       <Card title="Recurrence Check">
         <DefList
           items={[
-            ["Due", capa.recurrenceCheckDueDate ? new Date(capa.recurrenceCheckDueDate).toLocaleDateString() : "—"],
+            ["Due", capa.recurrenceCheckDueDate ? formatDate(capa.recurrenceCheckDueDate) : "—"],
             ["Completed", capa.recurrenceCheckDueDate && capa.recurrenceDetected !== null ? "Yes" : "Not yet"],
             ["Recurred?", capa.recurrenceDetected === null ? "—" : capa.recurrenceDetected ? "YES — see linked recurrence CAPA" : "No"]
           ]}
         />
-        {capa.state === "CLOSED" && capa.recurrenceCheckDueDate && new Date(capa.recurrenceCheckDueDate) < new Date() && capa.recurrenceDetected === null && (
+        {capa.state === "CLOSED" && capa.recurrenceCheckDueDate && parseApiDate(capa.recurrenceCheckDueDate) < new Date() && capa.recurrenceDetected === null && (
           <div className="mt-3 rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">
             Recurrence check is overdue. Run the check to confirm whether the issue has recurred.
           </div>
@@ -466,7 +467,7 @@ function AuditTrailTab({ capa }: { capa: CapaOut }) {
   for (const c of capa.comments) {
     events.push({ at: c.createdAt, label: `Comment (${c.commentType})`, detail: c.body.slice(0, 100), who: c.authorUserId });
   }
-  events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  events.sort((a, b) => parseApiDate(b.at).getTime() - parseApiDate(a.at).getTime());
 
   return (
     <Card title={`Audit Trail (${events.length} events)`}>
@@ -479,7 +480,7 @@ function AuditTrailTab({ capa }: { capa: CapaOut }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="text-sm font-medium text-slate-800">{e.label}</div>
                 <div className="text-[10px] text-slate-500 whitespace-nowrap">
-                  {new Date(e.at).toLocaleString()}
+                  {formatDateTime(e.at)}
                 </div>
               </div>
               {e.detail && <div className="text-xs text-slate-600 mt-0.5">{e.detail}</div>}
@@ -522,12 +523,12 @@ function OverviewTab({ capa }: { capa: CapaOut }) {
       <Card title="Key Dates">
         <DefList
           items={[
-            ["Detected", new Date(capa.detectedAt).toLocaleDateString()],
-            ["Created", new Date(capa.createdAt).toLocaleDateString()],
-            ["RCA due", capa.rcaDueDate ? new Date(capa.rcaDueDate).toLocaleDateString() : "—"],
-            ["Closure target", capa.closureTargetDate ? new Date(capa.closureTargetDate).toLocaleDateString() : "—"],
-            ["Verification due", capa.verificationDueDate ? new Date(capa.verificationDueDate).toLocaleDateString() : "—"],
-            ["Recurrence check due", capa.recurrenceCheckDueDate ? new Date(capa.recurrenceCheckDueDate).toLocaleDateString() : "—"]
+            ["Detected", formatDate(capa.detectedAt)],
+            ["Created", formatDate(capa.createdAt)],
+            ["RCA due", capa.rcaDueDate ? formatDate(capa.rcaDueDate) : "—"],
+            ["Closure target", capa.closureTargetDate ? formatDate(capa.closureTargetDate) : "—"],
+            ["Verification due", capa.verificationDueDate ? formatDate(capa.verificationDueDate) : "—"],
+            ["Recurrence check due", capa.recurrenceCheckDueDate ? formatDate(capa.recurrenceCheckDueDate) : "—"]
           ]}
         />
       </Card>
@@ -566,8 +567,8 @@ function humanizeMetaKey(k: string): string {
 function formatMetaValue(v: unknown): string {
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) {
-    const d = new Date(v);
-    return isNaN(d.getTime()) ? v : d.toLocaleString();
+    const d = parseApiDate(v);
+    return isNaN(d.getTime()) ? v : formatDateTime(d);
   }
   return String(v);
 }
@@ -625,7 +626,7 @@ function SourceTab({ capa }: { capa: CapaOut }) {
                       {typeof p?.pct === "number" ? <span className="font-medium tabular-nums">{p.pct}% </span> : null}
                       {p?.note ?? ""}
                     </span>
-                    <span className="shrink-0 text-slate-400">{p?.at ? new Date(p.at).toLocaleDateString() : ""}</span>
+                    <span className="shrink-0 text-slate-400">{p?.at ? formatDate(p.at) : ""}</span>
                   </li>
                 ))}
               </ul>
@@ -651,7 +652,7 @@ function RcaTab({ capa }: { capa: CapaOut }) {
           items={[
             ["Methodology", capa.rcaMethodology ?? "Not selected"],
             ["Completed", capa.rcaCompleted ? "Yes" : "No"],
-            ["Completed at", capa.rcaCompletedAt ? new Date(capa.rcaCompletedAt).toLocaleString() : "—"]
+            ["Completed at", capa.rcaCompletedAt ? formatDateTime(capa.rcaCompletedAt) : "—"]
           ]}
         />
         {capa.rcaMethodologyRationale && (
@@ -763,8 +764,8 @@ function ActionGroup({
               {a.rationale && <div className="text-xs text-slate-600 mt-1">{a.rationale}</div>}
               <div className="text-xs text-slate-500 mt-1">
                 Owner: <UserRefLabel dir={dir} id={a.ownerUserId} className="text-xs" /> · Due:{" "}
-                {new Date(a.dueDate).toLocaleDateString()}
-                {a.completedAt && ` · Completed: ${new Date(a.completedAt).toLocaleDateString()}`}
+                {formatDate(a.dueDate)}
+                {a.completedAt && ` · Completed: ${formatDate(a.completedAt)}`}
                 {a.costEstimate && ` · Cost est: ${a.costEstimate.toLocaleString()}`}
               </div>
               {a.evidenceOfCompletion && (
@@ -789,8 +790,8 @@ function VerificationTab({ capa }: { capa: CapaOut }) {
         <DefList
           items={[
             ["Success criteria", capa.verificationSuccessCriteria ?? "—"],
-            ["Due date", capa.verificationDueDate ? new Date(capa.verificationDueDate).toLocaleDateString() : "—"],
-            ["Completed", capa.verificationCompletedAt ? new Date(capa.verificationCompletedAt).toLocaleString() : "—"],
+            ["Due date", capa.verificationDueDate ? formatDate(capa.verificationDueDate) : "—"],
+            ["Completed", capa.verificationCompletedAt ? formatDateTime(capa.verificationCompletedAt) : "—"],
             ["Result", capa.verificationResult ?? "Not yet verified"]
           ]}
         />
@@ -804,7 +805,7 @@ function VerificationTab({ capa }: { capa: CapaOut }) {
       <Card title="Recurrence Check">
         <DefList
           items={[
-            ["Due", capa.recurrenceCheckDueDate ? new Date(capa.recurrenceCheckDueDate).toLocaleDateString() : "—"],
+            ["Due", capa.recurrenceCheckDueDate ? formatDate(capa.recurrenceCheckDueDate) : "—"],
             ["Recurred?", capa.recurrenceDetected === null ? "Not yet checked" : capa.recurrenceDetected ? "Yes" : "No"]
           ]}
         />

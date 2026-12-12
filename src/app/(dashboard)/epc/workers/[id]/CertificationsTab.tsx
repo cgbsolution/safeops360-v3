@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                     */
@@ -60,10 +61,10 @@ type Props = {
 
 function fmtDate(d?: string | null): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", {
+  return parseApiDate(d).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
-    year: "numeric",
+    year: "numeric", timeZone: APP_TIME_ZONE,
   });
 }
 

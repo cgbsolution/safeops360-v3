@@ -9,7 +9,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import { AlertTriangle, Eye, Lock, QrCode } from "lucide-react";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import {
   PROCEDURE_STATUS_CHIP,
   PROCEDURE_STATUS_LABEL,
@@ -17,10 +17,10 @@ import {
 } from "./_meta";
 
 function formatDue(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
+  return parseApiDate(iso).toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
-    year: "numeric"
+    year: "numeric", timeZone: APP_TIME_ZONE
   });
 }
 

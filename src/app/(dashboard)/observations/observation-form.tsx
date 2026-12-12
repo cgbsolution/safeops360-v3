@@ -31,7 +31,7 @@ import {
 } from "@/components/observations/severity-suggestion";
 import { Camera, Upload, X, Image as ImageIcon, Film, FileText, AlertCircle, Loader2, Sparkles } from "lucide-react";
 import { useCopilot } from "@/components/copilot/copilot-provider";
-import { cn } from "@/lib/utils";
+import { cn, plantToday } from "@/lib/utils";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 type Plant = { id: string; name: string; areas: { id: string; name: string }[] };
@@ -91,7 +91,7 @@ export function ObservationForm({ plants, defaultPlantId }: { plants: Plant[]; d
   const [contractorCompanyId, setContractorCompanyId] = useState("");
   const [workersInvolved, setWorkersInvolved] = useState<WorkerRef[]>([]);
   // Observation date is controlled because the SLA preview is computed from it.
-  const [obsDate, setObsDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [obsDate, setObsDate] = useState(() => plantToday());
   const [targetDateOverride, setTargetDateOverride] = useState("");
   const [targetDateReason, setTargetDateReason] = useState("");
   // Description and immediate action stay uncontrolled (FormData builds the
@@ -112,7 +112,7 @@ export function ObservationForm({ plants, defaultPlantId }: { plants: Plant[]; d
   }, []);
 
   const selectedPlant = plants.find((p) => p.id === plantId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
 
   // Revoke object URLs when photos change/unmount
   useEffect(() => {

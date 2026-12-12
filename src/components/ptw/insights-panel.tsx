@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePolling } from "@/hooks/use-polling";
 import { CHROME, NEUTRAL_BAR, SERIES } from "@/lib/design/midnight";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import { ALL_PLANTS, fmtHours, type KeyCount, type PtwInsights } from "@/lib/ptw/control-center";
 
 type PlantOption = { id: string; name: string };
@@ -234,7 +234,7 @@ function TrendBars({ points }: { points: { period: string; raised: number; close
   };
   const data = points.map((p) => ({
     ...p,
-    label: new Date(`${p.period}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
+    label: parseApiDate(`${p.period}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: APP_TIME_ZONE }),
   }));
   return (
     <ChartContainer config={config} className="h-[240px] w-full">

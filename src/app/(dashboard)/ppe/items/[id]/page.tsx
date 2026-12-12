@@ -4,6 +4,7 @@ import { backendFetch } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import type { Item } from "../../page";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ type Detail = {
 
 function fmt(s: string | null): string {
   if (!s) return "—";
-  return new Date(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return parseApiDate(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 export default async function PpeItemDetail(props: { params: Promise<{ id: string }> }) {

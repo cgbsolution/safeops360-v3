@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import {
   Loader2, Plus, ClipboardList, Users, FileClock, CalendarDays,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, plantToday } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -166,7 +166,7 @@ function CreateReviewDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
   const [reviewDate, setReviewDate] = useState(today);
   const [participants, setParticipants] = useState<string[]>([]);
   const [externals, setExternals] = useState<{ name: string; organisation: string }[]>([]);

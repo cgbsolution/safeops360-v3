@@ -3,7 +3,7 @@ import { backendFetch } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
 import { PlantSwitcher } from "@/components/plant-switcher";
 import { resolvePlantContext } from "@/lib/plant-context";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { SyncFromTrainingButton } from "./sync-from-training-button";
 import { AnalyticsStripSkeleton } from "@/components/dashboard/analytics-strip";
 import { SkillMatrixAnalyticsStrip } from "@/components/skill-matrix/analytics-strip";
@@ -186,7 +186,7 @@ export default async function SkillMatrixPage(props: {
                                 )}
                                 title={`${c.name}\n${meta.label}${
                                   cell.validUntil
-                                    ? ` · valid until ${new Date(cell.validUntil).toLocaleDateString()}`
+                                    ? ` · valid until ${formatDate(cell.validUntil)}`
                                     : ""
                                 }`}
                               >

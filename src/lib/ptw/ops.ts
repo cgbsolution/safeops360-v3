@@ -3,6 +3,7 @@
 // Formatters are pure and unit-tested (src/lib/ptw/ops.test.ts, `npm run test:unit`).
 
 import { APP_TIME_ZONE } from "../utils";
+import { parseApiDate } from "@/lib/utils";
 
 export type Severity = "critical" | "high" | "medium" | "low";
 export type RangeKey = "shift" | "today" | "7d";
@@ -210,7 +211,7 @@ export function fmtDuration(min: number | null | undefined): string {
 /** "12s ago", "3 min ago", "2 h ago". */
 export function fmtAgo(from: Date | string | null | undefined, now: Date = new Date()): string {
   if (!from) return "";
-  const t = typeof from === "string" ? new Date(from) : from;
+  const t = typeof from === "string" ? parseApiDate(from) : from;
   const s = Math.max(0, Math.round((now.getTime() - t.getTime()) / 1000));
   if (s < 60) return `${s}s ago`;
   const m = Math.round(s / 60);
@@ -223,7 +224,7 @@ export function fmtAgo(from: Date | string | null | undefined, now: Date = new D
 /** Clock time in the browser's zone (plant-local on site): "21:44". */
 export function fmtClock(d: Date | string | null | undefined): string {
   if (!d) return "";
-  const t = typeof d === "string" ? new Date(d) : d;
+  const t = typeof d === "string" ? parseApiDate(d) : d;
   return t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: APP_TIME_ZONE });
 }
 
@@ -305,9 +306,9 @@ export function groupAreas<T extends { name: string }>(areas: T[]): { label: str
 
 /** Position (0–100 %) of a time inside a window, clamped. */
 export function pctInWindow(t: string | Date, start: string | Date, end: string | Date): number {
-  const a = new Date(start).getTime();
-  const b = new Date(end).getTime();
-  const x = new Date(t).getTime();
+  const a = parseApiDate(start).getTime();
+  const b = parseApiDate(end).getTime();
+  const x = parseApiDate(t).getTime();
   if (b <= a) return 0;
   return Math.min(100, Math.max(0, ((x - a) / (b - a)) * 100));
 }

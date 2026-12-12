@@ -34,6 +34,7 @@ import {
   STAGE_LABEL,
   closedPaperNotice,
   emptyRecord,
+  paperDatesIssue,
   paperStage,
   toLocalInput,
   writtenName,
@@ -44,7 +45,8 @@ import {
   type ScanResponse,
   type ScanReview,
 } from "@/lib/ptw/jsl-cwp";
-import { IssueList, JslPermitForm, type JslDraft } from "./jsl-permit-form";
+import { FormAlerts } from "./jsl-alerts";
+import { JslPermitForm, type JslDraft } from "./jsl-permit-form";
 import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 
 type Option = { id: string; name: string };
@@ -100,7 +102,7 @@ function paperBody(d: JslDraft) {
  *  server can tell whether its validity has already run out. */
 function useJslCheck(draft: JslDraft | null, stage: string | null, plantId: string) {
   const [check, setCheck] = useState<CheckResult | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(true);
   const seq = useRef(0);
   useEffect(() => {
     if (!draft) return;
@@ -262,7 +264,7 @@ function DigitalPermit({ def, ready, plant, areas, departments, contractors, cur
     <div className="space-y-4">
       <JslPermitForm def={def} mode="digital" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
         onChange={(p) => setDraft((d) => ({ ...d, ...p }))} check={check} receiverName={currentUser.name} />
-      <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
+      <SubmitBar def={def} issues={issues} checking={checking} verified={check !== null} error={error}>
         <Button type="button" onClick={submit} disabled={!ready || busy || blocking}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Sign and send to the Issuer
         </Button>
@@ -271,18 +273,17 @@ function DigitalPermit({ def, ready, plant, areas, departments, contractors, cur
   );
 }
 
-function SubmitBar({ issues, checking, verified, error, children }: {
-  issues: Issue[]; checking: boolean; verified: boolean; error: string | null; children: React.ReactNode;
+function SubmitBar({ def, issues, checking, verified, error, children }: {
+  def: JslDefinition; issues: Issue[]; checking: boolean; verified: boolean; error: string | null; children: React.ReactNode;
 }) {
   return (
     <div className="sticky bottom-0 z-10 space-y-2 border-t border-slate-200 bg-white/95 py-3 backdrop-blur">
-      <IssueList issues={issues} checking={checking} verified={verified} />
       {error && (
         <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span className="whitespace-pre-wrap">{error}</span>
         </div>
       )}
-      <div className="flex justify-end">{children}</div>
+      <FormAlerts def={def} issues={issues} check={{ checking, verified }}>{children}</FormAlerts>
     </div>
   );
 }
@@ -525,6 +526,9 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   const closedNotice = closedPaperNotice(draft.signatures);
   if (unnamed.length) issues.unshift({ section: "declaration", message: `Enter the name of the ${unnamed.map((k) => k.label).join(" and the ")} as written on the paper.`, severity: "error" });
   if (new Set(linked).size < linked.length) issues.unshift({ section: "declaration", message: "Receiver, Issuer and Area In-charge must be three different people: two of them are linked to the same user account.", severity: "error" });
+  // Dates that cannot both be right (closed before it starts): a misread digit on the paper.
+  const datesIssue = paperDatesIssue(draft.validFrom, draft.signatures);
+  if (datesIssue) issues.unshift(datesIssue);
   // No area: the paper is filed under "Location not specified" on the Control Center map.
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "No area picked: the permit is filed under Location not specified. Pick an area if you know it.", severity: "warning" });
   // The serial no. is what stops the same paper being registered twice (the server refuses a blank one too).
@@ -549,7 +553,7 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
           duplicate={check?.duplicate ?? null} onRestart={restart} />
         <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
           onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
-        <SubmitBar issues={issues} checking={checking} verified={check !== null} error={error}>
+        <SubmitBar def={def} issues={issues} checking={checking} verified={check !== null} error={error}>
           <Button type="button" onClick={create} disabled={!ready || busy || blocking}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : closedNotice ? <FileCheck2 size={14} /> : <Send size={14} />}
             {closedNotice ? " Record as closed (late submitted)" : " Create the digital permit"}

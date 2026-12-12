@@ -16,6 +16,7 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { usePermission } from "@/components/auth/can";
 import { errorText } from "@/lib/client-errors";
+import { plantToday } from "@/lib/utils";
 
 export interface BulkExportConfig<TData> {
   /** Base filename, no extension — a date stamp is appended. */
@@ -75,7 +76,7 @@ export function DataTableBulkActions<TData>({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          filename: `${bulkExport.filename}-${new Date().toISOString().slice(0, 10)}`,
+          filename: `${bulkExport.filename}-${plantToday()}`,
           sheetName: bulkExport.title,
           title: bulkExport.title,
           columns: bulkExport.columns.map((c) => c.header),

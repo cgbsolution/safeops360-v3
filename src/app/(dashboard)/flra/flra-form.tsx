@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { UserPicker } from "@/components/ui/user-picker";
 import { GpsCaptureStatus } from "@/components/ui/gps-capture";
 import { useGeolocation } from "@/hooks/use-geolocation";
-import { formatDateTime, humanize } from "@/lib/utils";
+import { formatDateTime, humanize, plantToday } from "@/lib/utils";
 import { readApiError } from "@/lib/client-errors";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -168,7 +168,7 @@ export function FLRAForm({
   const [areaCode, setAreaCode] = useState<string>("");
   const [location, setLocation] = useState<string>(permit?.location ?? "");
   const [specificLocation, setSpecificLocation] = useState<string>("");
-  const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState<string>(plantToday());
   const [startTime, setStartTime] = useState<string>("");
   const { coords: gpsCoords, status: gpsStatus, error: gpsError, request: requestGps } = useGeolocation();
   const gpsLat = gpsCoords?.lat ?? null;

@@ -26,6 +26,7 @@ import { RecommendationsPanel } from "./recommendations";
 import { EmptyRow, ErrorBox, Field, StatusBadge } from "./shared";
 import { StudyForm } from "./study-form";
 import { MatrixLegend, NodesPanel } from "./worksheet";
+import { parseApiDate } from "@/lib/utils";
 
 // ── team ─────────────────────────────────────────────────────────────────────
 function TeamPanel({ study, meta, editable, onStudy }: { study: StudyDetail; meta: PhaMeta | null; editable: boolean; onStudy: (s: StudyDetail) => void }) {
@@ -138,7 +139,7 @@ function SessionDialog({
 
   useEffect(() => {
     if (!open) return;
-    setDate(session ? toLocalInput(new Date(session.sessionDate)) : toLocalInput());
+    setDate(session ? toLocalInput(parseApiDate(session.sessionDate)) : toLocalInput());
     setDuration(session?.durationMinutes ? String(session.durationMinutes) : "180");
     setAttendees(session?.attendeeUserIds ?? study.team.filter((m) => m.userId).map((m) => m.userId as string));
     setExternals((session?.attendeeNames ?? study.team.filter((m) => m.isExternal).map((m) => m.name ?? "")).join(", "));

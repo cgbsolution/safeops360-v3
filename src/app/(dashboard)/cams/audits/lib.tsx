@@ -2,7 +2,7 @@
 // Types mirror the FastAPI serialization in
 // safeops_360_bakend/app/services/audit_compliance.py.
 
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export type AuditValue = "pass" | "partial" | "fail" | "na" | "yes" | "no" | null;
 
@@ -640,14 +640,14 @@ export const VALUE_META: Record<string, { label: string; chip: string; dot: stri
 
 export function fmtDate(s: string | null | undefined): string {
   if (!s) return "—";
-  return new Date(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return parseApiDate(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 // Date + time, for audit-trail events (thread, report register, generated, sign-off)
 // where same-day ordering matters.
 export function fmtDateTime(s: string | null | undefined): string {
   if (!s) return "—";
-  return new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return parseApiDate(s).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 }
 
 // Read the best human message from an API/proxy error body. The catch-all proxy

@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Camera, Upload, X, Image as ImageIcon, FileText, Film, Loader2, AlertCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
 
 // Lightweight uploaded-attachment shape used by callers
@@ -337,7 +337,7 @@ function FileRow({
             {file.exifData?.gps && (
               <div className="text-[11px] text-slate-500 mt-1">
                 📍 {file.exifData.gps.lat.toFixed(5)}, {file.exifData.gps.lng.toFixed(5)}
-                {file.exifData.takenAt && <> · {new Date(file.exifData.takenAt).toLocaleString("en-IN")}</>}
+                {file.exifData.takenAt && <> · {formatDateTime(file.exifData.takenAt)}</>}
               </div>
             )}
           </div>

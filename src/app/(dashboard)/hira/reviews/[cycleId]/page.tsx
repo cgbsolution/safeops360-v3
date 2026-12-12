@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { AccessRestricted } from "@/components/access-restricted";
 import { requirePermission } from "@/lib/auth/server";
 import { ReviewForm } from "./review-form";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,7 @@ export default async function HiraReviewCyclePage(
             <DefList
               items={[
                 ["Trigger", cycle.triggeredBy.replace(/_/g, " ")],
-                ["Scheduled for", new Date(cycle.scheduledFor).toLocaleDateString()],
+                ["Scheduled for", formatDate(cycle.scheduledFor)],
                 ["Status", cycle.status.replace(/_/g, " ")],
                 ["Trigger reference", cycle.triggerReferenceId ?? "—"]
               ]}

@@ -15,6 +15,7 @@
 
 import type { SparkPoint } from "@/components/dashboard/sparkline";
 import type { StripDelta } from "@/components/dashboard/analytics-strip";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 export interface MonthBucket {
   /** Short label for the sparkline tooltip, e.g. "May 25". */
@@ -34,7 +35,7 @@ export function monthsInRange(from: Date, to: Date): MonthBucket[] {
   while (cur < ceiling && buckets.length < 24) {
     const start = new Date(cur);
     const end = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
-    buckets.push({ label: start.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), start, end });
+    buckets.push({ label: start.toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: APP_TIME_ZONE }), start, end });
     cur = end;
   }
   return buckets.length > 0 ? buckets : last12Months(to);
@@ -48,7 +49,7 @@ export function last12Months(now: Date = new Date()): MonthBucket[] {
     const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
     buckets.push({
-      label: start.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
+      label: start.toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: APP_TIME_ZONE }),
       start,
       end,
     });

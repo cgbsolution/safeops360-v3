@@ -9,6 +9,7 @@ import { FindingActions } from "../finding-actions";
 import { FindingCapaList } from "../finding-capa-list";
 import { RegisterCapaPanel } from "../register-capa-panel";
 import { requirePermission } from "@/lib/auth/server";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export default async function FindingDetailPage(props: { params: Promise<{ id: s
       {overdue && (
         <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm flex items-center gap-2 mb-4">
           <AlertTriangle size={16} className="text-rose-600" />
-          This finding is past its due date ({f.dueDate?.toLocaleDateString()}).
+          This finding is past its due date ({formatDate(f.dueDate)}).
         </div>
       )}
 
@@ -144,9 +145,9 @@ export default async function FindingDetailPage(props: { params: Promise<{ id: s
               }
             />
             <Field label="Owner" value={f.owner ? f.owner.name : <span className="text-amber-700">— unassigned —</span>} />
-            <Field label="Due" value={f.dueDate ? f.dueDate.toLocaleDateString() : "—"} />
-            {f.closedBy && <Field label="Closed by" value={`${f.closedBy.name} on ${f.closedAt?.toLocaleDateString()}`} />}
-            {f.verifiedBy && <Field label="Verified by" value={`${f.verifiedBy.name} on ${f.verifiedAt?.toLocaleDateString()}`} />}
+            <Field label="Due" value={f.dueDate ? formatDate(f.dueDate) : "—"} />
+            {f.closedBy && <Field label="Closed by" value={`${f.closedBy.name} on ${formatDate(f.closedAt)}`} />}
+            {f.verifiedBy && <Field label="Verified by" value={`${f.verifiedBy.name} on ${formatDate(f.verifiedAt)}`} />}
             {f.duplicateOfFinding && (
               <Field
                 label="Duplicate of"

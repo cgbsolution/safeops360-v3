@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { backendFetch } from "@/lib/backend/fetch";
 import { ShieldAlert, AlertTriangle, Calendar, ListChecks, TrendingUp, ScrollText } from "lucide-react";
+import { formatDate } from "@/lib/utils";
 
 // HIRA dashboard widgets — pure 3-tier.
 //
@@ -143,7 +144,7 @@ export async function HiraRecentReviewsWidget() {
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-0.5">
-                  {r.status} · scheduled {new Date(r.scheduledFor).toLocaleDateString()}
+                  {r.status} · scheduled {formatDate(r.scheduledFor)}
                 </div>
               </Link>
             </li>

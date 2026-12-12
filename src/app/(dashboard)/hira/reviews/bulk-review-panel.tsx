@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 const TRIGGER_COLOR: Record<string, string> = {
   SCHEDULE: "bg-blue-100 text-blue-800 border-blue-200",
@@ -123,7 +124,7 @@ export function BulkReviewPanel({ cycles }: { cycles: Cycle[] }) {
           </TableHeader>
           <TableBody className="divide-y">
             {cycles.map((c) => {
-              const overdue = c.status === "SCHEDULED" && new Date(c.scheduledFor) < now;
+              const overdue = c.status === "SCHEDULED" && parseApiDate(c.scheduledFor) < now;
               // FIX 2.2 — show badge whenever outcome is MAJOR_REVISION regardless of cycle status
               const awaitingReapproval = c.outcome === "MAJOR_REVISION";
               const isActionable = ["SCHEDULED", "IN_PROGRESS"].includes(c.status);
@@ -189,7 +190,7 @@ export function BulkReviewPanel({ cycles }: { cycles: Cycle[] }) {
                     </div>
                   </TableCell>
                   <TableCell className="px-4 py-3 text-xs text-slate-700">
-                    {new Date(c.scheduledFor).toLocaleDateString()}
+                    {formatDate(c.scheduledFor)}
                   </TableCell>
                   <TableCell className="px-4 py-3">
                     {isActionable && (

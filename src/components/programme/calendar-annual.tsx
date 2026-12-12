@@ -21,7 +21,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarRange, AlertTriangle, Users, ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -80,7 +80,7 @@ export function AnnualCalendar({
     const m: CalendarItem[][] = Array.from({ length: 12 }, () => []);
     for (const it of items) {
       if (!it.date) continue;
-      const d = new Date(it.date);
+      const d = parseApiDate(it.date);
       if (Number.isNaN(d.getTime()) || d.getFullYear() !== year) continue;
       m[d.getMonth()].push(it);
     }
@@ -176,9 +176,9 @@ export function AnnualCalendar({
                     >
                       <span className="w-16 shrink-0 text-xs tabular-nums text-slate-500">
                         {e.date
-                          ? new Date(e.date).toLocaleDateString("en-IN", {
+                          ? parseApiDate(e.date).toLocaleDateString("en-IN", {
                               day: "2-digit",
-                              month: "short",
+                              month: "short", timeZone: APP_TIME_ZONE,
                             })
                           : "—"}
                       </span>

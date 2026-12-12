@@ -5,6 +5,7 @@ import { AccessRestricted } from "@/components/access-restricted";
 import { PrintButton } from "@/components/ui/print-button";
 import { formatUserRefText, type UserDirectory } from "@/lib/users/user-ref";
 import { Table, TableBody, TableRow, TableCell, TableHeader, TableHead } from "@/components/ui/table";
+import { formatDateTime, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -106,9 +107,9 @@ export default async function CapaPrintPage(
               ["State", capa.state.replace(/_/g, " ")],
               ["Raised by", formatUserRefText(capa.userDirectory, capa.raisedByUserId)],
               ["Primary owner", formatUserRefText(capa.userDirectory, capa.primaryOwnerUserId)],
-              ["Detected at", new Date(capa.detectedAt).toLocaleString()],
-              ["Closure target", capa.closureTargetDate ? new Date(capa.closureTargetDate).toLocaleDateString() : "—"],
-              ["Closed at", capa.closedAt ? new Date(capa.closedAt).toLocaleString() : "Not closed"]
+              ["Detected at", formatDateTime(capa.detectedAt)],
+              ["Closure target", capa.closureTargetDate ? formatDate(capa.closureTargetDate) : "—"],
+              ["Closed at", capa.closedAt ? formatDateTime(capa.closedAt) : "Not closed"]
             ].map(([k, v]) => (
               <TableRow key={k} className="border-b border-slate-200 hover:bg-transparent">
                 <TableCell className="py-1.5 pl-0 pr-4 text-slate-500 w-48">{k}</TableCell>
@@ -141,7 +142,7 @@ export default async function CapaPrintPage(
             <TableRow className="border-t hover:bg-transparent">
               <TableCell className="px-2 py-1.5 text-slate-500">Completed</TableCell>
               <TableCell className="px-2 py-1.5">
-                {capa.rcaCompletedAt ? new Date(capa.rcaCompletedAt).toLocaleDateString() : "—"}
+                {capa.rcaCompletedAt ? formatDate(capa.rcaCompletedAt) : "—"}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -189,10 +190,10 @@ export default async function CapaPrintPage(
                   <TableCell className="px-2 py-1.5 text-xs">{a.actionType.replace(/_/g, " ")}</TableCell>
                   <TableCell className="px-2 py-1.5">{a.description}</TableCell>
                   <TableCell className="px-2 py-1.5 text-xs">{formatUserRefText(capa.userDirectory, a.ownerUserId)}</TableCell>
-                  <TableCell className="px-2 py-1.5 text-xs">{new Date(a.dueDate).toLocaleDateString()}</TableCell>
+                  <TableCell className="px-2 py-1.5 text-xs">{formatDate(a.dueDate)}</TableCell>
                   <TableCell className="px-2 py-1.5 text-xs">{a.status.replace(/_/g, " ")}</TableCell>
                   <TableCell className="px-2 py-1.5 text-xs">
-                    {a.completedAt ? new Date(a.completedAt).toLocaleDateString() : "—"}
+                    {a.completedAt ? formatDate(a.completedAt) : "—"}
                   </TableCell>
                 </TableRow>
               ))}
@@ -212,7 +213,7 @@ export default async function CapaPrintPage(
             <TableRow className="border-t hover:bg-transparent">
               <TableCell className="px-2 py-1.5 text-slate-500">Completed at</TableCell>
               <TableCell className="px-2 py-1.5">
-                {capa.verificationCompletedAt ? new Date(capa.verificationCompletedAt).toLocaleString() : "—"}
+                {capa.verificationCompletedAt ? formatDateTime(capa.verificationCompletedAt) : "—"}
               </TableCell>
             </TableRow>
             <TableRow className="border-t hover:bg-transparent">
@@ -246,7 +247,7 @@ export default async function CapaPrintPage(
         </div>
 
         <p className="text-[10px] text-slate-400 mt-8 text-center">
-          CONFIDENTIAL · {capa.capaNumber} · Generated {new Date().toISOString().slice(0, 19)}
+          CONFIDENTIAL · {capa.capaNumber} · Generated {formatDateTime(new Date())}
         </p>
       </section>
 

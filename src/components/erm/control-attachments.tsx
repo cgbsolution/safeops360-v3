@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 // ── Category vocabulary ────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -73,9 +74,9 @@ function fmtSize(bytes: number): string {
 }
 
 function fmtDate(iso: string): string {
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   if (isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 function iconFor(mimeType: string, fileName: string) {

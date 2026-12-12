@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
+import { formatDateTime, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -178,7 +179,7 @@ export default async function VerifyTrainingCertificatePage(props: {
           </div>
 
           <div className="bg-slate-50 border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 text-center">
-            Verification served at {new Date().toLocaleString()} UTC. This page
+            Verification served at {formatDateTime(new Date())} IST. This page
             queries the issuing plant's record directly — no third party caches
             this data.
           </div>
@@ -220,9 +221,9 @@ function Field({
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return parseApiDate(iso).toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
-    year: "numeric",
+    year: "numeric", timeZone: APP_TIME_ZONE,
   });
 }

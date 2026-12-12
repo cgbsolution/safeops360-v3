@@ -25,11 +25,11 @@ import {
 import { UserPicker } from "@/components/ui/user-picker";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
-import { humanize } from "@/lib/utils";
+import { humanize, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import { plantApi, type PlantDetail, type PlantPerson } from "@/lib/plants/plant-admin";
 
 function fmtDate(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  return iso ? parseApiDate(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE }) : "—";
 }
 
 function PersonCell({ p }: { p: PlantPerson }) {

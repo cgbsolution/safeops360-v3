@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { UserPicker } from "@/components/ui/user-picker";
 import { Checkbox } from "@/components/ui/checkbox";
+import { plantToday } from "@/lib/utils";
 
 type Program = {
   id: string;
@@ -36,7 +37,7 @@ export function TrainingForm({
   const [programId, setProgramId] = useState<string>(programs[0]?.id ?? "");
   const [score, setScore] = useState<string>("80");
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
   const selectedProgram = useMemo(() => programs.find((p) => p.id === programId), [programs, programId]);
   const passingScore = selectedProgram?.passingScore ?? 60;
   const numericScore = score === "" ? null : Number(score);

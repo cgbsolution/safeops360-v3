@@ -29,6 +29,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Clock, Lock, ShieldCheck, Zap } from "lucide-react";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -319,10 +320,10 @@ export default async function LotoQrPage(props: {
         <div>
           {data.procedureCode} · v{data.version}
           {data.publishedAt &&
-            ` · approved ${new Date(data.publishedAt).toLocaleDateString("en-IN", {
+            ` · approved ${parseApiDate(data.publishedAt).toLocaleDateString("en-IN", {
               day: "2-digit",
               month: "short",
-              year: "numeric"
+              year: "numeric", timeZone: APP_TIME_ZONE
             })}`}
         </div>
         <div className="mt-1">

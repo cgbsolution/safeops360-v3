@@ -1,5 +1,6 @@
 "use client";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { formatDateTime } from "@/lib/utils";
 
 // Version diff display — renders field-by-field changes between two
 // HiraVersion snapshots. Skips child arrays (hazards, controls, etc.)
@@ -171,7 +172,7 @@ function ValueDisplay({ v }: { v: unknown }) {
   // Date string detection
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) {
     try {
-      return <span className="text-xs">{new Date(v).toLocaleString()}</span>;
+      return <span className="text-xs">{formatDateTime(v)}</span>;
     } catch {
       return <span className="text-xs">{v}</span>;
     }

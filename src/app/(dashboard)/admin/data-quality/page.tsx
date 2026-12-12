@@ -20,6 +20,7 @@ import {
   type SignalRule,
   type SignalRun,
 } from "@/lib/signal-engine";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +42,11 @@ const STATUS_CHIP: Record<string, string> = {
 
 function fmtWhen(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-IN", {
+  return parseApiDate(iso).toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
-    minute: "2-digit",
+    minute: "2-digit", timeZone: APP_TIME_ZONE,
   });
 }
 

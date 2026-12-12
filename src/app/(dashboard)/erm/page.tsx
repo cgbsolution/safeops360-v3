@@ -7,6 +7,7 @@ import type { DashboardSummary, EnterpriseExposure } from "./lib";
 import { fmtInr } from "./lib";
 import type { BcmDashboard } from "./lib-p3";
 import type { Tier3Summary } from "./lib-t3";
+import { parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export default async function ErmHomePage() {
   const exposure = await backendFetch<EnterpriseExposure>("/api/erm/exposure").catch(noop(null as EnterpriseExposure | null));
   const qStart = quarterStart(new Date());
   const netLossQtd = (lossList.items ?? [])
-    .filter((e) => !e.isNearMiss && ["QUANTIFIED", "CLOSED"].includes(e.status) && new Date(e.eventDate) >= qStart)
+    .filter((e) => !e.isNearMiss && ["QUANTIFIED", "CLOSED"].includes(e.status) && parseApiDate(e.eventDate) >= qStart)
     .reduce((s, e) => s + (e.netLossInr ?? 0), 0);
   const phase2 = {
     redKris: kriList.statusCounts?.RED ?? 0,

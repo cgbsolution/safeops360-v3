@@ -6,7 +6,7 @@ import { RegisterTabs, RegisterWorkspacePane } from "@/components/analytics/regi
 import { resolveTab } from "@/lib/registers";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { statusColor, humanize, workflowChipColor } from "@/lib/utils";
+import { statusColor, humanize, workflowChipColor, parseApiDate } from "@/lib/utils";
 import { Can } from "@/components/auth/can";
 import { NearMissTable, type NearMissRow } from "./near-miss-table";
 import { FilterTab, FilterTabsList } from "@/components/ui/filter-tabs";
@@ -133,7 +133,7 @@ export default async function NearMissPage(props: { searchParams: Promise<{ tab?
   // (the same format as Safety Observations), driven by near-miss records.
   const nmHero = buildHeroFromRecords(
     items.map((n) => ({
-      date: new Date(n.date),
+      date: parseApiDate(n.date),
       open: n.status !== "CLOSED",
       severity: n.potentialSeverity,
       group: n.location || n.siteName || ""

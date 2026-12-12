@@ -16,7 +16,7 @@ import { useState } from "react";
 import {
   Building2, Copy, KeyRound, Link2, MessageSquare, Paperclip, ShieldAlert, AlertTriangle, Check,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -203,9 +203,9 @@ export function SupplierPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1 text-[11px] text-slate-600">
                   Issued to <strong>{supplier.portalContactEmail}</strong>, expires{" "}
-                  {supplier.portalExpiresAt?.slice(0, 10)}.
+                  {supplier.portalExpiresAt ? formatDate(supplier.portalExpiresAt) : null}.
                   {supplier.portalLastAccessedAt
-                    ? ` Last opened ${supplier.portalLastAccessedAt.slice(0, 10)}.`
+                    ? ` Last opened ${formatDate(supplier.portalLastAccessedAt)}.`
                     : " Not opened yet."}
                 </div>
                 <Button type="button" size="sm" variant="outline" onClick={issue} disabled={busy}>
@@ -265,7 +265,7 @@ export function SupplierPanel({
                   <span className="font-medium text-slate-700">
                     {s.submittedByName || s.submittedByEmail}
                   </span>
-                  <span className="text-slate-400">{s.submittedAt?.slice(0, 10)}</span>
+                  <span className="text-slate-400">{s.submittedAt ? formatDate(s.submittedAt) : null}</span>
                   {!s.acknowledgedAt && (
                     <span className="ml-auto rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                       Not yet reviewed

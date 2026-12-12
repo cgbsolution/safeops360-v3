@@ -15,7 +15,7 @@ import {
 import { KPI_CODES, KPI_REGISTRY, type KpiCode } from "@/lib/manhours/kpi-registry";
 import { hydrateRecords, inferDrillSourceForKpi } from "@/lib/manhours/drill-down";
 import { ArrowDownRight, ArrowUpRight, Camera, Compass, FileText, Minus, Printer } from "lucide-react";
-import { formatNumber } from "@/lib/utils";
+import { formatNumber, formatDate, formatDateTime } from "@/lib/utils";
 import { KpiDrillDownPrint } from "./print-button";
 
 export const dynamic = "force-dynamic";
@@ -189,7 +189,7 @@ export default async function KpiDrillDownPage(props: {
                 )}
                 {fromSnapshot && (
                   <div className="text-[10px] text-slate-500 flex items-center justify-end gap-1">
-                    <Camera size={10} /> Snapshot {snapshotCapturedAt ? new Date(snapshotCapturedAt).toLocaleDateString("en-IN") : ""}
+                    <Camera size={10} /> Snapshot {snapshotCapturedAt ? formatDate(snapshotCapturedAt) : ""}
                   </div>
                 )}
                 {result.unavailableReason && (
@@ -285,7 +285,7 @@ export default async function KpiDrillDownPage(props: {
                   </div>
                   {r.date && (
                     <div className="text-[11px] text-slate-500 whitespace-nowrap">
-                      {new Date(r.date).toLocaleDateString("en-IN")}
+                      {formatDate(r.date)}
                     </div>
                   )}
                 </Link>
@@ -322,8 +322,8 @@ export default async function KpiDrillDownPage(props: {
             </KV>
             <KV label="Source records">{result.audit.sourceRecordIds.length}</KV>
             <KV label="Manhours submissions referenced">{result.audit.manhoursSubmissionIds.length}</KV>
-            <KV label="Computed at">{new Date(result.computedAt).toLocaleString("en-IN")}</KV>
-            <KV label="From snapshot">{fromSnapshot ? `Yes — captured ${snapshotCapturedAt ? new Date(snapshotCapturedAt).toLocaleString("en-IN") : ""}` : "No (live compute)"}</KV>
+            <KV label="Computed at">{formatDateTime(result.computedAt)}</KV>
+            <KV label="From snapshot">{fromSnapshot ? `Yes — captured ${snapshotCapturedAt ? formatDateTime(snapshotCapturedAt) : ""}` : "No (live compute)"}</KV>
             {result.audit.fellBackToLegacyGrossHours && (
               <KV label="Hours basis" full>
                 ⚠ Engine fell back to legacy gross hours (no ManhoursSubmission for this period). Per IS 3786 the

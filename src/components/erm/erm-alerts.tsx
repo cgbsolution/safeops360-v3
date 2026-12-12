@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 type Severity = "INFO" | "WARNING" | "CRITICAL";
 
@@ -39,7 +40,7 @@ const SEVERITY_ACCENT: Record<Severity, string> = {
 
 function shortTime(iso: string): string {
   try {
-    const then = new Date(iso).getTime();
+    const then = parseApiDate(iso).getTime();
     if (Number.isNaN(then)) return "";
     const diff = Date.now() - then;
     const min = Math.floor(diff / 60000);
@@ -49,7 +50,7 @@ function shortTime(iso: string): string {
     if (hr < 24) return `${hr}h ago`;
     const day = Math.floor(hr / 24);
     if (day < 7) return `${day}d ago`;
-    return new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+    return parseApiDate(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: APP_TIME_ZONE });
   } catch {
     return "";
   }

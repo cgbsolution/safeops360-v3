@@ -17,6 +17,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import CertificationsTab from "./CertificationsTab";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -137,11 +138,11 @@ function medicalStatusIcon(status: string | null) {
 
 function fmtDate(d: string | null): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return parseApiDate(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 function fmtDateTime(d: string): string {
-  return new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return parseApiDate(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 }
 
 export default async function WorkerDetailPage({ params }: { params: Promise<{ id: string }> }) {

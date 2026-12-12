@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { plantNow } from "@/lib/utils";
 
 type Site = { id: string; siteName: string; siteCode: string };
 type Worker = { id: string; fullName: string; workerCode: string; primaryTrade: string };
@@ -64,7 +65,7 @@ export default function NewInductionPage() {
     contractorWorkerId: "",
     mobilizationId: "",
     inductionType: "full_site",
-    conductedAt: new Date().toISOString().slice(0, 16),
+    conductedAt: plantNow(),
     durationMinutes: 60,
     language: "hindi",
     // checklist

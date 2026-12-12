@@ -65,7 +65,7 @@ import {
   AlertCircle, ChevronLeft, ChevronRight, Check, Trash2, Clock, Flame, Wrench, Users, ShieldAlert, Zap, HardHat,
   Pickaxe, Hammer, Anchor, ListChecks, ClipboardList, Sparkles, History, AlertTriangle, Info, ScanLine
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, APP_TIME_ZONE } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 
 type Plant = { id: string; name: string; areas: { id: string; name: string }[] };
@@ -918,7 +918,7 @@ export function PermitForm({
             <History size={16} className="shrink-0" />
             <span>
               You have an unsubmitted permit draft from{" "}
-              {new Date(restoreOffer.savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
+              {new Date(restoreOffer.savedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: APP_TIME_ZONE })}.
               Checklist answers are not kept.
             </span>
           </div>

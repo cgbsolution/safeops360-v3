@@ -6,6 +6,7 @@ import { backendFetch, BackendError } from "@/lib/backend/fetch";
 import type { SubmissionOut } from "@/lib/capture/types";
 import { MediaGallery } from "./media-gallery";
 import { TriagePanel } from "./triage-panel";
+import { parseApiDate, APP_TIME_ZONE, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -121,7 +122,7 @@ export default async function FieldReportDetailPage(props: { params: Promise<{ i
               <div>
                 <dt className="text-muted-foreground">Reported</dt>
                 <dd className="font-medium">
-                  {sub.createdAt ? new Date(sub.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}
+                  {sub.createdAt ? parseApiDate(sub.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: APP_TIME_ZONE }) : "—"}
                   {sub.capture.offline ? " · synced offline" : ""}
                 </dd>
               </div>
@@ -181,7 +182,7 @@ export default async function FieldReportDetailPage(props: { params: Promise<{ i
                 <Link href={convertedHref} className="font-medium underline underline-offset-2">
                   {sub.converted.entityType}
                 </Link>
-                {sub.converted.at ? ` on ${new Date(sub.converted.at).toLocaleDateString("en-IN")}` : ""}.
+                {sub.converted.at ? ` on ${formatDate(sub.converted.at)}` : ""}.
               </p>
             </div>
           ) : null}

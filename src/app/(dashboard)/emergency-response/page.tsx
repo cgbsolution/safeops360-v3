@@ -15,6 +15,7 @@ import { resolvePlantContext } from "@/lib/plant-context";
 import { fmtDate, label } from "@/lib/ims/api";
 import type { FireDrill } from "@/lib/ims/api";
 import type { FireDashboard } from "@/lib/fire/api";
+import { parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,7 @@ export default async function EmergencyResponsePage() {
   const planned = drillItems
     .filter((d) => d.status === "PLANNED")
     .sort((a, b) => (a.scheduledDate ?? "").localeCompare(b.scheduledDate ?? ""));
-  const overdueDrills = planned.filter((d) => d.scheduledDate && new Date(d.scheduledDate).getTime() < now);
+  const overdueDrills = planned.filter((d) => d.scheduledDate && parseApiDate(d.scheduledDate).getTime() < now);
   const completed = drillItems
     .filter((d) => d.status === "COMPLETED")
     .sort((a, b) => (b.conductedDate ?? "").localeCompare(a.conductedDate ?? ""));
@@ -89,7 +90,7 @@ export default async function EmergencyResponsePage() {
   const drillRows = [...planned.slice(0, 5), ...completed.slice(0, 5)];
 
   const planItems = plans.data?.items ?? [];
-  const reviewDue = planItems.filter((p) => p.nextReviewDate && new Date(p.nextReviewDate).getTime() < now);
+  const reviewDue = planItems.filter((p) => p.nextReviewDate && parseApiDate(p.nextReviewDate).getTime() < now);
   const apItems = aps.data?.items ?? [];
   const noWarden = apItems.filter((a) => !a.wardenUserId);
 
@@ -173,7 +174,7 @@ export default async function EmergencyResponsePage() {
                     <TableCell className="text-xs">{plantName[d.plantId] ?? "—"}</TableCell>
                     <TableCell className="text-xs">{fmtDate(d.scheduledDate)}</TableCell>
                     <TableCell className="text-xs">{fmtDate(d.conductedDate)}{d.outcome ? ` · ${label(d.outcome)}` : ""}</TableCell>
-                    <TableCell><StatusBadge status={d.status} overdue={d.status === "PLANNED" && !!d.scheduledDate && new Date(d.scheduledDate).getTime() < now} /></TableCell>
+                    <TableCell><StatusBadge status={d.status} overdue={d.status === "PLANNED" && !!d.scheduledDate && parseApiDate(d.scheduledDate).getTime() < now} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -233,7 +234,7 @@ export default async function EmergencyResponsePage() {
                   </TableHeader>
                   <TableBody>
                     {planItems.map((p) => {
-                      const due = !!p.nextReviewDate && new Date(p.nextReviewDate).getTime() < now;
+                      const due = !!p.nextReviewDate && parseApiDate(p.nextReviewDate).getTime() < now;
                       return (
                         <TableRow key={p.id}>
                           <TableCell><span className="font-medium">{p.planCode}</span><div className="text-xs text-slate-500">{p.title}</div></TableCell>

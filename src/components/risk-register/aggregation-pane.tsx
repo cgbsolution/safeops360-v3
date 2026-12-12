@@ -29,6 +29,7 @@ import { resolvePlantContext } from "@/lib/plant-context";
 import { INK } from "@/lib/design/midnight";
 import { PlantSwitcher } from "@/components/plant-switcher";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate } from "@/lib/utils";
 
 type TopRisk = {
   id: string;
@@ -441,7 +442,7 @@ export async function RiskAggregationPane(props: {
                   </TableCell>
                   <TableCell className="px-0 py-2 text-slate-700">
                     {r.occurredAt
-                      ? new Date(r.occurredAt).toLocaleDateString()
+                      ? formatDate(r.occurredAt)
                       : "—"}
                   </TableCell>
                   <TableCell className="px-0 py-2 text-slate-700">{r.severity ?? "—"}</TableCell>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PlantSwitcher } from "@/components/plant-switcher";
 import { FilterTab, FilterTabsList } from "@/components/ui/filter-tabs";
 import { resolvePlantContext } from "@/lib/plant-context";
-import { cn } from "@/lib/utils";
+import { cn, formatDate, parseApiDate } from "@/lib/utils";
 import { Plus, GitBranch, Download } from "lucide-react";
 import { AnalyticsStripSkeleton } from "@/components/dashboard/analytics-strip";
 import { MocAnalyticsStrip } from "@/components/moc/analytics-strip";
@@ -62,7 +62,7 @@ type CRListItem = {
 
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString();
+  return formatDate(iso);
 }
 
 export default async function MocLandingPage(props: {
@@ -131,8 +131,8 @@ export default async function MocLandingPage(props: {
       return (
         cr.isTemporary &&
         cr.temporaryExpiryDate != null &&
-        new Date(cr.temporaryExpiryDate).getTime() - now <= 7 * 86400_000 &&
-        new Date(cr.temporaryExpiryDate).getTime() - now >= 0
+        parseApiDate(cr.temporaryExpiryDate).getTime() - now <= 7 * 86400_000 &&
+        parseApiDate(cr.temporaryExpiryDate).getTime() - now >= 0
       );
     return true;
   });

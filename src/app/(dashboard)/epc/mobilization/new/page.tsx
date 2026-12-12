@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
+import { plantToday } from "@/lib/utils";
 
 type Site = { id: string; siteName: string; siteCode: string };
 type Worker = { id: string; fullName: string; workerCode: string; primaryTrade: string; contractorCompanyName?: string };
@@ -28,7 +29,7 @@ export default function NewMobilizationPage() {
     mobilizationType: "new_deployment",
     tradeAtSite: "",
     workArea: "",
-    mobilisationDate: new Date().toISOString().split("T")[0],
+    mobilisationDate: plantToday(),
     plannedDemobilisationDate: "",
   });
 

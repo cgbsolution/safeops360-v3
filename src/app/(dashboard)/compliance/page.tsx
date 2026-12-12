@@ -5,6 +5,7 @@ import { PlantSwitcher } from "@/components/plant-switcher";
 import { resolvePlantContext } from "@/lib/plant-context";
 import { ScrollText, ArrowRight, Activity } from "lucide-react";
 import { ScrSyncButton } from "./sync-button";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -130,7 +131,7 @@ export default async function ComplianceDashboardPage(props: {
                     {r.lastEntryDate && (
                       <>
                         <span className="text-slate-400">·</span>
-                        <span>last entry {new Date(r.lastEntryDate).toLocaleDateString()}</span>
+                        <span>last entry {formatDate(r.lastEntryDate)}</span>
                       </>
                     )}
                   </div>
@@ -153,7 +154,7 @@ export default async function ComplianceDashboardPage(props: {
                   <div className="font-mono text-primary-700">{a.sourceRef ?? a.sourceModule}</div>
                   <div className="text-slate-500 mt-0.5 line-clamp-1">{a.registerName}</div>
                   <div className="text-[10px] text-slate-400 mt-0.5">
-                    {a.entryDate ? new Date(a.entryDate).toLocaleDateString() : "—"} · {a.sourceModule}
+                    {a.entryDate ? formatDate(a.entryDate) : "—"} · {a.sourceModule}
                   </div>
                 </div>
               ))

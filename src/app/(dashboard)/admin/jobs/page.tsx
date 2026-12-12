@@ -2,6 +2,7 @@ import { backendFetch } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export default async function JobMonitorPage() {
                 <TableRow key={j.jobId} className="border-t border-slate-100 hover:bg-slate-50/70">
                   <TableCell className="px-3 py-2.5"><span className="font-medium text-slate-700">{j.label}</span><span className="block text-[10px] text-slate-400">{j.jobId}</span></TableCell>
                   <TableCell className="px-3 py-2.5 text-xs text-slate-500">{fmtInterval(j.intervalSeconds)}</TableCell>
-                  <TableCell className="px-3 py-2.5 text-xs text-slate-500">{j.lastRunAt ? new Date(j.lastRunAt).toLocaleString("en-IN") : "—"}</TableCell>
+                  <TableCell className="px-3 py-2.5 text-xs text-slate-500">{j.lastRunAt ? formatDateTime(j.lastRunAt) : "—"}</TableCell>
                   <TableCell className="px-3 py-2.5"><span className={"inline-block rounded border px-2 py-0.5 text-[11px] " + (STATUS_CHIP[j.lastStatus] ?? STATUS_CHIP.NEVER_RUN)}>{j.lastStatus.replace(/_/g, " ")}</span>{j.lastError && <span className="block text-[10px] text-rose-500">{j.lastError.slice(0, 60)}</span>}</TableCell>
                   <TableCell className="px-3 py-2.5 text-xs tabular-nums text-slate-600">{j.lastRecordsAffected ?? "—"}</TableCell>
                   <TableCell className="px-3 py-2.5"><form action={`/api/jobs/${j.jobId}/run`} method="post"><Button variant="bare" className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-primary-700 hover:border-primary-400">Run</Button></form></TableCell>

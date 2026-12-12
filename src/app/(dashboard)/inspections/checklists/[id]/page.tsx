@@ -9,6 +9,7 @@ import { Pencil, AlertCircle, Camera, MessageSquare, Star, ShieldAlert } from "l
 import { Can } from "@/components/auth/can";
 import { ChecklistApprovalActions } from "../checklist-approval-actions";
 import { requirePermission } from "@/lib/auth/server";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -159,10 +160,10 @@ export default async function ChecklistDetailPage(props: { params: Promise<{ id:
                 <Badge className={STATUS_BADGE[t.approvalStatus]}>{t.approvalStatus.replace(/_/g, " ")}</Badge>
               </p>
               {t.approvedBy && (
-                <p><span className="text-slate-500">Approved by:</span> {t.approvedBy.name} on {t.approvedAt ? new Date(t.approvedAt).toLocaleDateString() : "—"}</p>
+                <p><span className="text-slate-500">Approved by:</span> {t.approvedBy.name} on {t.approvedAt ? formatDate(t.approvedAt) : "—"}</p>
               )}
               {t.effectiveFrom && (
-                <p><span className="text-slate-500">Effective from:</span> {new Date(t.effectiveFrom).toLocaleDateString()}</p>
+                <p><span className="text-slate-500">Effective from:</span> {formatDate(t.effectiveFrom)}</p>
               )}
             </CardContent>
           </Card>

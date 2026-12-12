@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate } from "@/lib/utils";
 import { fmtDate } from "../../lib";
 import {
   OBLIGATION_STATUS_CHIP,
@@ -155,7 +155,7 @@ function OverviewTab({ obligation }: { obligation: ObligationDetail }) {
 
 function EvidenceTab({ obligation }: { obligation: ObligationDetail }) {
   const sorted = [...obligation.attachments].sort(
-    (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime(),
+    (a, b) => parseApiDate(b.uploadedAt).getTime() - parseApiDate(a.uploadedAt).getTime(),
   );
   if (sorted.length === 0) {
     return <p className="py-8 text-center text-sm text-slate-400">No evidence uploaded yet — add it from a task.</p>;

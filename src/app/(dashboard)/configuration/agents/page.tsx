@@ -25,7 +25,7 @@ import {
   ShieldCheck,
   Settings2
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -174,7 +174,7 @@ function AgentRow({ agent }: { agent: AgentRow }) {
               }
               hint={
                 agent.lastCalibrationAt
-                  ? `last run ${new Date(agent.lastCalibrationAt).toLocaleDateString()}`
+                  ? `last run ${formatDate(agent.lastCalibrationAt)}`
                   : "never run"
               }
             />

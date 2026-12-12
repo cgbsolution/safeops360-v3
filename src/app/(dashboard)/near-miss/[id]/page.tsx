@@ -18,7 +18,7 @@ import { NearMissAttachmentGallery } from "@/components/near-miss/nearmiss-attac
 import { CapaPlanSection } from "@/components/near-miss/capa-plan-section";
 import { CommentsThread } from "@/components/near-miss/comments-thread";
 import PrintButtonClient from "./print-button";
-import { formatDate, formatDateTime, statusColor, severityColor, humanize } from "@/lib/utils";
+import { formatDate, formatDateTime, statusColor, severityColor, humanize, parseApiDate } from "@/lib/utils";
 import { resolveMasterLabels, masterLabel } from "@/lib/masters/resolve-labels";
 import {
   CalendarDays,
@@ -124,7 +124,7 @@ export default async function NearMissDetail(
   const showResubmit = !!instance && instance.status === "REJECTED" && isInitiator;
   const lastRejection = instance?.history
     .filter((h: any) => h.action === "REJECTED")
-    .sort((a: any, b: any) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())[0];
+    .sort((a: any, b: any) => parseApiDate(b.performedAt).getTime() - parseApiDate(a.performedAt).getTime())[0];
 
   const currentStep = instance?.definition.steps.find((s: any) => s.id === instance.currentStepId);
 
@@ -171,7 +171,7 @@ export default async function NearMissDetail(
   // Cycle time
   const cycleHours =
     n.closedAt && n.createdAt
-      ? Math.round((new Date(n.closedAt).getTime() - new Date(n.createdAt).getTime()) / 3_600_000)
+      ? Math.round((parseApiDate(n.closedAt).getTime() - parseApiDate(n.createdAt).getTime()) / 3_600_000)
       : null;
 
   // Persons display arrays
@@ -850,13 +850,13 @@ function PrintButton() {
 function computeSlaPerf(targetAt: Date | string | null, closedAt: Date | string | null): string | null {
   if (!targetAt) return null;
   if (!closedAt) {
-    const ms = new Date(targetAt).getTime() - Date.now();
+    const ms = parseApiDate(targetAt).getTime() - Date.now();
     if (ms < 0) {
       return `Overdue by ${Math.round(Math.abs(ms) / 3_600_000)}h`;
     }
     return "On track";
   }
-  const ms = new Date(targetAt).getTime() - new Date(closedAt).getTime();
+  const ms = parseApiDate(targetAt).getTime() - parseApiDate(closedAt).getTime();
   if (ms < 0) return `Late by ${Math.round(Math.abs(ms) / 3_600_000)}h`;
   return `On time (${Math.round(ms / 3_600_000)}h spare)`;
 }

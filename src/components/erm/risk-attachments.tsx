@@ -19,6 +19,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 // ── Risk supporting-documents uploader + list ────────────────────────────────
 // Two-phase Supabase signed-URL uploader (clone of incidents/multi-file-upload):
@@ -73,12 +74,12 @@ function fmtSize(bytes: number): string {
 
 function fmtWhen(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("en-IN", {
+    return parseApiDate(iso).toLocaleString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
       hour: "2-digit",
-      minute: "2-digit",
+      minute: "2-digit", timeZone: APP_TIME_ZONE,
     });
   } catch {
     return iso;

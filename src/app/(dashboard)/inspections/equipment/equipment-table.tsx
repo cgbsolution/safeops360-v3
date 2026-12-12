@@ -5,6 +5,7 @@ import { ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header";
+import { formatDate } from "@/lib/utils";
 
 const CRITICALITY_COLOR: Record<string, string> = {
   A: "bg-rose-100 text-rose-800 border-rose-200",
@@ -108,7 +109,7 @@ const columns: ColumnDef<EquipmentRow>[] = [
     cell: ({ row }) =>
       row.original.nextInspectionDue ? (
         <span className={row.original.isOverdue ? "text-xs font-semibold text-rose-700" : "text-xs text-slate-700"}>
-          {new Date(row.original.nextInspectionDue).toLocaleDateString()}
+          {formatDate(row.original.nextInspectionDue)}
           {row.original.isOverdue && " (overdue)"}
         </span>
       ) : (

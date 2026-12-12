@@ -8,6 +8,7 @@ import { markRecordTasksReadForViewer } from "@/lib/workflow/read-state";
 import { Plus, FileText, FileSpreadsheet, Printer } from "lucide-react";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { StudyStatusActions } from "./study-actions";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -170,11 +171,11 @@ export default async function HiraStudyDetailPage(
             </div>
             <DefList
               items={[
-                ["Initiated", new Date(study.initiatedAt).toLocaleDateString()],
-                ["Target completion", study.targetCompletionDate ? new Date(study.targetCompletionDate).toLocaleDateString() : "—"],
-                ["Approved", study.approvedAt ? new Date(study.approvedAt).toLocaleDateString() : "—"],
-                ["Effective from", study.effectiveFrom ? new Date(study.effectiveFrom).toLocaleDateString() : "—"],
-                ["Next review", study.nextScheduledReviewDate ? new Date(study.nextScheduledReviewDate).toLocaleDateString() : "—"],
+                ["Initiated", formatDate(study.initiatedAt)],
+                ["Target completion", study.targetCompletionDate ? formatDate(study.targetCompletionDate) : "—"],
+                ["Approved", study.approvedAt ? formatDate(study.approvedAt) : "—"],
+                ["Effective from", study.effectiveFrom ? formatDate(study.effectiveFrom) : "—"],
+                ["Next review", study.nextScheduledReviewDate ? formatDate(study.nextScheduledReviewDate) : "—"],
                 ["Review frequency", study.reviewFrequency.replace(/_/g, " ")]
               ]}
             />

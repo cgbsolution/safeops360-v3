@@ -1,6 +1,7 @@
 import { backendFetch } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +80,7 @@ export default async function AuditTrailPage(props: {
                   <TableRow><TableCell colSpan={6} className="px-3 py-10 text-center text-sm text-slate-400">No audit entries match the filter.</TableCell></TableRow>
                 ) : data.entries.map((e) => (
                   <TableRow key={e.id} className="border-t border-slate-100 align-top hover:bg-slate-50/70">
-                    <TableCell className="px-3 py-2.5 text-xs text-slate-500 tabular-nums">{e.timestamp ? new Date(e.timestamp).toLocaleString("en-IN") : "—"}</TableCell>
+                    <TableCell className="px-3 py-2.5 text-xs text-slate-500 tabular-nums">{e.timestamp ? formatDateTime(e.timestamp) : "—"}</TableCell>
                     <TableCell className="px-3 py-2.5"><span className="font-medium text-slate-700">{e.entityType}</span><span className="block text-[11px] text-slate-400">{e.entityCode ?? e.entityId.slice(0, 10)} · seq {e.sequenceNo}</span></TableCell>
                     <TableCell className="px-3 py-2.5"><span className={"inline-block rounded border px-2 py-0.5 text-[11px] " + (ACTION_CHIP[e.action] ?? "bg-slate-100 text-slate-600 border-slate-200")}>{e.action.replace(/_/g, " ")}</span></TableCell>
                     <TableCell className="px-3 py-2.5 text-xs text-slate-600">{e.actorName ?? e.actorId ?? "system"}<span className="block text-[10px] text-slate-400">{e.actorType}{e.actorIp ? ` · ${e.actorIp}` : ""}</span></TableCell>

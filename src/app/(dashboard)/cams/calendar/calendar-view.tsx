@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, CalendarRange, Grid3x3 } from "lucide-react";
 import { AnnualCalendar, type CalendarItem } from "@/components/programme/calendar-annual";
 import { ENGAGEMENT_TYPES, engagementTypeLabel, type Engagement } from "../lib-cams";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 // Per-type accent (dot + chip background).
@@ -47,7 +47,7 @@ export function CalendarView({ items }: { items: Engagement[] }) {
   const byDay = useMemo(() => {
     const m = new Map<string, Engagement[]>();
     for (const e of filtered) {
-      const d = new Date(e.plannedDate);
+      const d = parseApiDate(e.plannedDate);
       if (isNaN(d.getTime())) continue;
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
       (m.get(key) ?? m.set(key, []).get(key)!).push(e);
@@ -68,7 +68,7 @@ export function CalendarView({ items }: { items: Engagement[] }) {
   }, [cursor]);
 
   const monthEngagements = useMemo(
-    () => filtered.filter((e) => ymKey(new Date(e.plannedDate)) === `${cursor.year}-${cursor.month}`),
+    () => filtered.filter((e) => ymKey(parseApiDate(e.plannedDate)) === `${cursor.year}-${cursor.month}`),
     [filtered, cursor]
   );
 
@@ -185,11 +185,11 @@ export function CalendarView({ items }: { items: Engagement[] }) {
             <div className="px-4 py-6 text-center text-sm text-slate-400">No engagements planned this month.</div>
           ) : (
             monthEngagements
-              .sort((a, b) => new Date(a.plannedDate).getTime() - new Date(b.plannedDate).getTime())
+              .sort((a, b) => parseApiDate(a.plannedDate).getTime() - parseApiDate(b.plannedDate).getTime())
               .map((e) => (
                 <Link key={e.id} href={e.href ?? `/cams/engagements/${e.id}`} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-50">
                   <span className={"h-2.5 w-2.5 shrink-0 rounded-full " + (TYPE_DOT[e.engagementType] ?? "bg-slate-400")} />
-                  <span className="w-20 shrink-0 text-xs tabular-nums text-slate-500">{new Date(e.plannedDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</span>
+                  <span className="w-20 shrink-0 text-xs tabular-nums text-slate-500">{parseApiDate(e.plannedDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: APP_TIME_ZONE })}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-slate-700"><span className="font-medium text-primary-700">{e.engagementCode}</span> — {e.title}</span>
                   <span className="shrink-0 text-xs text-slate-500">{engagementTypeLabel(e.engagementType)}</span>
                   {e.sourceModule && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">via {e.sourceModule}</span>}

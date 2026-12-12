@@ -5,6 +5,8 @@
 // already the house style for the insight and capture surfaces, so the tokens
 // below are named rather than inlined per component.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export const MX = {
   navy: "#0B1F4D",
   navySoft: "#1B3A6B",
@@ -348,9 +350,9 @@ export function fmtInr(n: number | null | undefined): string {
 
 export function fmtDate(s: string | null | undefined): string {
   if (!s) return "—";
-  const d = new Date(s);
+  const d = parseApiDate(s);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 /** Renders an indicator's value for display, whatever its type. */

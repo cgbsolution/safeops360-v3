@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { parseApiDate, formatDate } from "@/lib/utils";
 
 const HAZARD_CATEGORIES = [
   "PPE",
@@ -104,8 +105,8 @@ function StatusChip({ status }: { status: string }) {
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+  const d = parseApiDate(iso);
+  return isNaN(d.getTime()) ? "—" : formatDate(d);
 }
 
 // ── Main view ────────────────────────────────────────────────────────────────

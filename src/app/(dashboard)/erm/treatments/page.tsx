@@ -5,6 +5,7 @@ import { BandBadge, KpiTile } from "@/components/erm/shared";
 import { TreatmentProgressCell } from "@/components/erm/treatment-progress-cell";
 import { STATE_CHIP, fmtDate, fmtInr, type TreatmentTrackerRow } from "../lib";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -50,8 +51,8 @@ export default async function TreatmentTrackerPage(props: {
   // Sort overdue first, then by due date.
   const rows = [...data.items].sort((a, b) => {
     if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
-    const da = a.closureTargetDate ? new Date(a.closureTargetDate).getTime() : Infinity;
-    const db = b.closureTargetDate ? new Date(b.closureTargetDate).getTime() : Infinity;
+    const da = a.closureTargetDate ? parseApiDate(a.closureTargetDate).getTime() : Infinity;
+    const db = b.closureTargetDate ? parseApiDate(b.closureTargetDate).getTime() : Infinity;
     return da - db;
   });
 

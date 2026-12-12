@@ -23,7 +23,8 @@ import {
   CHECKLIST_SIGNATURE_KEYS, SIGNATURE_KEYS, SECTION_LABEL, issuesBySection, num, plantTimeText, shiftLabel,
   type JslDefinition, type PermitFormView,
 } from "@/lib/ptw/jsl-cwp";
-import { EmergencyNote, HandoverRules, ImportantNotes } from "./jsl-permit-form";
+import { FormAlerts } from "./jsl-alerts";
+import { HandoverRules } from "./jsl-permit-form";
 
 type View = Extract<PermitFormView, { format: string }>;
 
@@ -290,8 +291,7 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
           </SubSection>
         )}
 
-        <ImportantNotes def={def} />
-        <EmergencyNote def={def} />
+        <FormAlerts def={def} />
       </CardContent>
     </Card>
   );

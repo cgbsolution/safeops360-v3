@@ -25,6 +25,7 @@ import {
 } from "recharts";
 import { CHROME as LEGACY_CHROME, SERIES as LEGACY_SERIES } from "@/components/analytics/palette";
 import type { TrendPoint } from "@/lib/flow-analytics";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 export interface TrendPalette {
   series: { opened: string; closed: string; backlog: string };
@@ -36,7 +37,7 @@ export interface TrendPalette {
 function monthLabel(period: string): string {
   const [y, m] = period.split("-").map(Number);
   const d = new Date(y, (m ?? 1) - 1, 1);
-  return d.toLocaleString("en-IN", { month: "short" }) + (m === 1 ? ` ${y}` : "");
+  return d.toLocaleString("en-IN", { month: "short", timeZone: APP_TIME_ZONE }) + (m === 1 ? ` ${y}` : "");
 }
 
 export function TrendChart({

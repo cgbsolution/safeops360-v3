@@ -9,7 +9,7 @@ import { readApiError } from "@/lib/client-errors";
 import { UserPicker } from "@/components/ui/user-picker";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 type FieldInput = {
   id: string;
@@ -183,7 +183,7 @@ export function RcaFieldInputsPanel({
                       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <UserRound className="h-3.5 w-3.5" />
                         {input.isAnonymous ? "Anonymous" : (input.contributor?.name ?? "—")}
-                        {input.createdAt ? ` · ${new Date(input.createdAt).toLocaleDateString("en-IN")}` : ""}
+                        {input.createdAt ? ` · ${formatDate(input.createdAt)}` : ""}
                       </span>
                       {input.promotedCauseId ? (
                         <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">

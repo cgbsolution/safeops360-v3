@@ -32,6 +32,7 @@ import {
   type KpiBand,
   type KpiSource
 } from "./kpi-registry";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 // ─── Public I/O types ──────────────────────────────────────────────
 
@@ -497,7 +498,7 @@ export class KpiEngine {
   }
 
   private fmtMonth(d: Date): string {
-    return d.toLocaleString("en-IN", { month: "short", year: "numeric" });
+    return d.toLocaleString("en-IN", { month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
   }
   private fmtDate(d: Date): string {
     return d.toISOString().slice(0, 10);

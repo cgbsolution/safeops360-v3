@@ -23,7 +23,7 @@ import { useSession } from "next-auth/react";
 import {
   Loader2, Send, ShieldCheck, PlayCircle, Lock, AlertTriangle, CheckCircle2, Info,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { readApiError } from "@/lib/client-errors";
@@ -163,7 +163,7 @@ export function CycleGovernance({
         {cycle.status === "CLOSED" && (
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
             <CheckCircle2 size={13} className="text-emerald-600" />
-            Closed{cycle.closedAt ? ` on ${new Date(cycle.closedAt).toLocaleDateString("en-IN")}` : ""} — the cycle is an immutable record.
+            Closed{cycle.closedAt ? ` on ${formatDate(cycle.closedAt)}` : ""} — the cycle is an immutable record.
           </span>
         )}
 

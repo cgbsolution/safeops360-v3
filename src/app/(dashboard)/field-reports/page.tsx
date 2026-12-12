@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/page-header";
 import { backendFetch } from "@/lib/backend/fetch";
 import type { SubmissionOut } from "@/lib/capture/types";
 import { FilterTabs } from "./filter-tabs";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,7 @@ export default async function FieldReportsPage(props: {
               </span>
               <span className="text-xs text-muted-foreground">
                 {sub.isAnonymous ? "Anonymous" : (sub.reporter?.name ?? "—")}
-                {sub.createdAt ? ` · ${new Date(sub.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}
+                {sub.createdAt ? ` · ${parseApiDate(sub.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: APP_TIME_ZONE })}` : ""}
               </span>
             </Link>
           );

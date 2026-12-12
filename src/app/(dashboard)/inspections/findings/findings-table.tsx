@@ -6,6 +6,7 @@ import { Eye, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header";
+import { formatDate } from "@/lib/utils";
 
 const STATUS_BADGE: Record<string, string> = {
   OPEN: "bg-rose-100 text-rose-800 border-rose-200",
@@ -96,7 +97,7 @@ const columns: ColumnDef<FindingRow>[] = [
     cell: ({ row }) =>
       row.original.dueDate ? (
         <span className={row.original.isOverdue ? "text-xs font-semibold text-rose-700" : "text-xs"}>
-          {new Date(row.original.dueDate).toLocaleDateString()}
+          {formatDate(row.original.dueDate)}
           {row.original.isOverdue && " (overdue)"}
         </span>
       ) : (

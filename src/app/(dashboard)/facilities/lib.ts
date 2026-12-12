@@ -1,6 +1,8 @@
 // Facilities module — shared types + chip maps.
 // Mirrors app/schemas/factory.py (the API contract). camelCase throughout.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type FactoryStatus =
   | "OPERATIONAL"
   | "UNDER_CONSTRUCTION"
@@ -804,9 +806,9 @@ export function titleCase(s: string): string {
 
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return "—";
-  const dt = new Date(d);
+  const dt = parseApiDate(d);
   if (isNaN(dt.getTime())) return "—";
-  return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 export function fmtNum(n: number | null | undefined): string {

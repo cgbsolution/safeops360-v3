@@ -40,7 +40,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, APP_TIME_ZONE } from "@/lib/utils";
 import { FormRenderer } from "../form-renderer";
 import { initialValues } from "../visibility";
 import {
@@ -260,7 +260,7 @@ export function FormDesigner({
         <div className="ml-auto flex items-center gap-2">
           {savedAt && editable ? (
             <span className="text-xs text-slate-400">
-              Saved {savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              Saved {savedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE })}
             </span>
           ) : null}
 

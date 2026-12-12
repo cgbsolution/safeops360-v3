@@ -16,6 +16,7 @@ import {
   canShowResidualClaim,
   type HiraCalibrationReviewData
 } from "@/components/copilot/hira-calibration-types";
+import { parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -296,8 +297,8 @@ export default async function HiraEntryDetailPage(
     influencesPtwPermitTypes: entry.influencesPtwPermitTypes ?? [],
     linkedEmergencyProcIds: entry.linkedEmergencyProcIds ?? [],
     linkedEnvironmentalAspects: entry.linkedEnvironmentalAspects ?? [],
-    lastReviewedAt: entry.lastReviewedAt ? new Date(entry.lastReviewedAt) : null,
-    nextReviewDue: entry.nextReviewDue ? new Date(entry.nextReviewDue) : null,
+    lastReviewedAt: entry.lastReviewedAt ? parseApiDate(entry.lastReviewedAt) : null,
+    nextReviewDue: entry.nextReviewDue ? parseApiDate(entry.nextReviewDue) : null,
     area: entry.areaId ? { id: entry.areaId, name: areaName } : null,
     initialLikelihood: matrix.likelihoods.find((l) => l.id === entry.initialLikelihoodId) ?? null,
     initialSeverity: matrix.severities.find((s) => s.id === entry.initialSeverityId) ?? null,
@@ -319,7 +320,7 @@ export default async function HiraEntryDetailPage(
     })),
     recommendedControls: entry.recommendedControls.map((c) => ({
       ...c,
-      proposedImplementationDate: c.proposedImplementationDate ? new Date(c.proposedImplementationDate) : null,
+      proposedImplementationDate: c.proposedImplementationDate ? parseApiDate(c.proposedImplementationDate) : null,
       responsibleId: c.responsibleId,
       evidenceAttached: c.evidenceAttached ?? false,
       documentReference: c.documentReference ?? null

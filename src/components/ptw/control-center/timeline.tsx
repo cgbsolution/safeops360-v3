@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fmtClock, pctInWindow, typeInfo, type ControlCenterPayload, type OpsBar } from "@/lib/ptw/ops";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate } from "@/lib/utils";
 import { CcPanel } from "./panel";
 import { APP_TIME_ZONE } from "@/lib/utils";
 
@@ -58,8 +58,8 @@ export function Timeline({ data, loading, error, onOpenPermit }: {
   onOpenPermit: (id: string) => void;
 }) {
   const now = useMinute();
-  const start = data ? new Date(data.filters.windowStart) : null;
-  const end = data ? new Date(data.filters.windowEnd) : null;
+  const start = data ? parseApiDate(data.filters.windowStart) : null;
+  const end = data ? parseApiDate(data.filters.windowEnd) : null;
   const nowPct = start && end ? pctInWindow(now, start, end) : null;
   const showNow = start && end && now >= start && now <= end;
   const title = data?.filters.range === "7d" ? "Last 7 days — validity windows by area"

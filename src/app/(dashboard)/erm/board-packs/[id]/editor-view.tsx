@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import type { BoardPackRender, BoardPackPhase2, BoardPackPhase3 } from "./page";
 import type { Tier3Summary } from "@/app/(dashboard)/erm/lib-t3";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 const READINESS_HEX: Record<string, string> = { NO_PLAN: "#C0392B", PLAN_EXISTS: "#E6A817", PLAN_TESTED: "#2E8B57" };
 const SIGNAL_HEX: Record<string, string> = { STRONG: "#C0392B", EMERGING: "#E6A817", WEAK: "#94a3b8" };
@@ -252,9 +253,9 @@ export function BoardPackEditor({ packId, initial, phase2, phase3, tier3 }: { pa
               </div>
               <p className="text-xs text-slate-400">
                 Generated {fmtDate(initial.generatedAt)} ·{" "}
-                {new Date(initial.generatedAt).toLocaleTimeString("en-IN", {
+                {parseApiDate(initial.generatedAt).toLocaleTimeString("en-IN", {
                   hour: "2-digit",
-                  minute: "2-digit",
+                  minute: "2-digit", timeZone: APP_TIME_ZONE,
                 })}
               </p>
               <p className="mt-8 text-[11px] font-medium uppercase tracking-wider text-slate-400">

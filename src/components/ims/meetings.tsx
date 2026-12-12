@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { UserPicker } from "@/components/ui/user-picker";
 import { fmtDate, imsFetch, label, localToIso, qs, toLocalInput, type ImsMeta, type Meeting, type PlantOption } from "@/lib/ims/api";
 import { ALL_PLANTS, EmptyRow, ErrorBox, Field, PlantSelect, plantParam, StatusBadge } from "./shared";
+import { APP_TIME_ZONE, parseApiDate } from "@/lib/utils";
 
 const ANY = "__any__";
 
@@ -70,7 +71,7 @@ export function MeetingsView({ plants, defaultPlantId, meta }: { plants: PlantOp
                 <TableCell>{m.title}<div className="text-[11px] text-slate-500">{m.plantName ?? ""}</div></TableCell>
                 <TableCell className="text-xs">{fmtDate(m.scheduledAt, true)}</TableCell>
                 <TableCell className="text-xs">{m.chairpersonName ?? "—"}</TableCell>
-                <TableCell><StatusBadge status={m.status} overdue={m.status === "SCHEDULED" && new Date(m.scheduledAt) < new Date()} /></TableCell>
+                <TableCell><StatusBadge status={m.status} overdue={m.status === "SCHEDULED" && parseApiDate(m.scheduledAt) < new Date()} /></TableCell>
                 <TableCell className="text-right tabular-nums">{m.actionsOpen} / {m.actionsTotal}</TableCell>
               </TableRow>
             ))}
@@ -110,7 +111,7 @@ function ScheduleDialog({
     // Default title ("Safety committee meeting, Nov 2026") until the user types their own.
     if (titleTouched) return;
     const d = new Date(when || Date.now());
-    setTitle(`${label(meetingType)} meeting, ${d.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}`);
+    setTitle(`${label(meetingType)} meeting, ${d.toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}`);
   }, [meetingType, when, titleTouched]);
 
   async function save() {

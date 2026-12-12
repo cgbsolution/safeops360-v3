@@ -11,6 +11,7 @@ import {
   engagementTypeLabel, labelize,
   type EngagementListResponse, type FindingListResponse,
 } from "./lib-cams";
+import { parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,7 @@ export default async function CamsCommandCentre() {
   const sc = engagements.statusCounts;
   const planned = (sc.PLANNED ?? 0) + (sc.SCHEDULED ?? 0);
   const overdueAudits = engagements.items.filter(
-    (e) => ["PLANNED", "SCHEDULED"].includes(e.status) && new Date(e.plannedDate) < new Date()
+    (e) => ["PLANNED", "SCHEDULED"].includes(e.status) && parseApiDate(e.plannedDate) < new Date()
   ).length;
   const completed = (sc.CLOSED ?? 0) + (sc.REPORT_ISSUED ?? 0);
   const openFindings = findings.items.filter((f) => !["CLOSED", "ACCEPTED_RISK"].includes(f.status)).length;
@@ -63,7 +64,7 @@ export default async function CamsCommandCentre() {
 
   const upcoming = engagements.items
     .filter((e) => ["PLANNED", "SCHEDULED", "IN_PROGRESS"].includes(e.status))
-    .sort((a, b) => new Date(a.plannedDate).getTime() - new Date(b.plannedDate).getTime())
+    .sort((a, b) => parseApiDate(a.plannedDate).getTime() - parseApiDate(b.plannedDate).getTime())
     .slice(0, 8);
 
   return (

@@ -3,7 +3,7 @@ import { Camera, FileText, AlertTriangle, Sparkles, Lightbulb } from "lucide-rea
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNumber, formatDate, formatDateTime } from "@/lib/utils";
 import type { ReportData } from "@/lib/manhours/report-builder";
 import { KPI_REGISTRY, type KpiCode } from "@/lib/manhours/kpi-registry";
 import { percentDelta } from "@/lib/manhours/kpi-engine";
@@ -65,7 +65,7 @@ export function ReportRenderer({ data }: { data: ReportData }) {
             </div>
             {data.fromSnapshot ? (
               <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
-                <Camera size={11} /> Snapshot {data.snapshotCapturedAt ? new Date(data.snapshotCapturedAt).toLocaleDateString("en-IN") : ""}
+                <Camera size={11} /> Snapshot {data.snapshotCapturedAt ? formatDate(data.snapshotCapturedAt) : ""}
               </Badge>
             ) : (
               <Badge className="bg-amber-100 text-amber-800 border-amber-200">
@@ -73,7 +73,7 @@ export function ReportRenderer({ data }: { data: ReportData }) {
               </Badge>
             )}
             <div className="text-[10px] text-slate-500">
-              Generated {new Date(data.generatedAt).toLocaleString("en-IN")}
+              Generated {formatDateTime(data.generatedAt)}
             </div>
           </div>
         </div>
@@ -335,7 +335,7 @@ function IncidentRow({ incident }: { incident: import("@/lib/manhours/report-bui
         <div className="text-xs text-slate-700 mt-0.5">{incident.description}</div>
       </div>
       <div className="text-right text-[11px] text-slate-500 whitespace-nowrap">
-        <div>{new Date(incident.date).toLocaleDateString("en-IN")}</div>
+        <div>{formatDate(incident.date)}</div>
         {incident.lostDays > 0 && <div className="text-rose-700">{incident.lostDays} lost days</div>}
       </div>
     </div>

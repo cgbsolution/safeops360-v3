@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import type { WizardSubmission } from "./wizard-types";
 import { patchSubmission } from "./wizard-api";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 const MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -73,10 +74,10 @@ export function StepPeriod({
         </Field>
         <Field label="Period">
           <div className="text-xs text-slate-700">
-            {new Date(submission.reportingPeriodStart).toLocaleDateString("en-IN")} —{" "}
-            {new Date(
-              new Date(submission.reportingPeriodEnd).getTime() - 1
-            ).toLocaleDateString("en-IN")}
+            {formatDate(submission.reportingPeriodStart)} —{" "}
+            {formatDate(new Date(
+              parseApiDate(submission.reportingPeriodEnd).getTime() - 1
+            ))}
           </div>
         </Field>
       </div>

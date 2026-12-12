@@ -20,7 +20,7 @@ import {
   MapPin, Search, ShieldAlert, Sparkles, Users, User as UserIcon, Wrench,
   type LucideIcon
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, formatDate } from "@/lib/utils";
 
 // ─── Type imports for the props (Prisma row shapes) ──────────────────
 
@@ -624,7 +624,7 @@ export function StatutorySection({ incident }: { incident: any }) {
     s.regulation === "DGFASLI" ? "DGFASLI" : "CPCB"
   ));
 
-  const deadline = incident.statutoryDeadline ? new Date(incident.statutoryDeadline) : null;
+  const deadline = incident.statutoryDeadline ? parseApiDate(incident.statutoryDeadline) : null;
   const deadlineState = deadline
     ? deadline.getTime() < Date.now()
       ? "overdue"
@@ -769,8 +769,8 @@ export function EffectivenessReviewSection({ incident }: { incident: any }) {
   if (!incident.effectivenessReviewDueAt && !incident.effectivenessReviewedAt) {
     return null;
   }
-  const due = incident.effectivenessReviewDueAt ? new Date(incident.effectivenessReviewDueAt) : null;
-  const reviewed = incident.effectivenessReviewedAt ? new Date(incident.effectivenessReviewedAt) : null;
+  const due = incident.effectivenessReviewDueAt ? parseApiDate(incident.effectivenessReviewDueAt) : null;
+  const reviewed = incident.effectivenessReviewedAt ? parseApiDate(incident.effectivenessReviewedAt) : null;
   const overdue = due && !reviewed && due.getTime() < Date.now();
 
   return (
@@ -808,7 +808,7 @@ export function EffectivenessReviewSection({ incident }: { incident: any }) {
             <Clock size={14} className={cn("mt-0.5 flex-shrink-0", overdue ? "text-rose-600" : "text-slate-500")} />
             <div>
               <div className="font-medium">
-                {overdue ? "OVERDUE for review" : "Scheduled for review"}: {due.toLocaleDateString()}
+                {overdue ? "OVERDUE for review" : "Scheduled for review"}: {formatDate(due)}
               </div>
               <div className="text-xs mt-0.5 text-slate-500">
                 HSE Manager confirms each CAPA's continued effectiveness 90 days after closure. Re-opening allowed if any CAPA marked Not Effective.

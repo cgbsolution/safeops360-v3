@@ -3,6 +3,7 @@
 // Types mirror the serialisers in safeops_360_bakend/app/routers/pha.py.
 
 import { readApiError } from "@/lib/client-errors";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export type PlantOption = { id: string; code: string; name: string };
 
@@ -63,16 +64,16 @@ export function label(code: string | null | undefined): string {
 
 export function fmtDate(iso: string | null | undefined, withTime = false): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   return withTime
-    ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE })
+    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 /** ISO → value for <Input type="date">. */
 export function toDateInput(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

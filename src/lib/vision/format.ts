@@ -11,6 +11,7 @@ import type {
   ReviewDecision,
   Severity,
 } from "./types";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const REJECT_REASON_LABEL: Record<RejectReason, string> = {
   FALSE_DETECTION: "False detection",
@@ -117,16 +118,16 @@ const IN = "en-IN";
 
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(IN, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  return d.toLocaleString(IN, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: APP_TIME_ZONE });
 }
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString(IN, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  return d.toLocaleTimeString(IN, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: APP_TIME_ZONE });
 }
 
 /** "12s ago", "4 min ago", "3 h ago", "2 d ago". */

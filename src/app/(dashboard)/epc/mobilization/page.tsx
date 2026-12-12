@@ -6,6 +6,7 @@ import { ClipboardList, Plus, CheckCircle2, XCircle } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ function humanizeStatus(s: string): string {
 
 function fmtDate(d: string | null): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return parseApiDate(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 export default async function MobilizationPage(

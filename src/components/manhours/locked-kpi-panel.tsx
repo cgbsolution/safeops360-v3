@@ -7,6 +7,7 @@ import { Camera, ExternalLink } from "lucide-react";
 import type { WizardSubmission } from "./wizard-types";
 import type { KpiResult } from "@/lib/manhours/kpi-engine";
 import { KPI_CODES, type KpiCode } from "@/lib/manhours/kpi-registry";
+import { formatDateTime } from "@/lib/utils";
 
 /**
  * KPI tile grid rendered above the wizard's stepper for LOCKED
@@ -32,7 +33,7 @@ export function LockedKpiPanel({ submission }: { submission: WizardSubmission })
             KPI snapshot
           </CardTitle>
           <CardDescription>
-            Captured at lock{snap.capturedAt ? ` · ${new Date(snap.capturedAt).toLocaleString("en-IN")}` : ""}.
+            Captured at lock{snap.capturedAt ? ` · ${formatDateTime(snap.capturedAt)}` : ""}.
             These values are immutable — drill into any tile for the source records and audit trail.
           </CardDescription>
         </div>

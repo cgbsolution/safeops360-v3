@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { plantToday } from "@/lib/utils";
 
 const INPUT =
   "flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600";
@@ -71,7 +72,7 @@ export function SourceIntakeForm({
   const [title, setTitle] = useState("");
   const [problemDescription, setProblemDescription] = useState("");
   const [problemImpact, setProblemImpact] = useState("");
-  const [detectedAt, setDetectedAt] = useState(new Date().toISOString().slice(0, 10));
+  const [detectedAt, setDetectedAt] = useState(plantToday());
   const [primaryCategory, setPrimaryCategory] = useState(config.defaultPrimaryCategory);
   const [severity, setSeverity] = useState(config.defaultSeverity);
   const [priority, setPriority] = useState(config.defaultSeverity === "CRITICAL" ? "URGENT" : "MODERATE");

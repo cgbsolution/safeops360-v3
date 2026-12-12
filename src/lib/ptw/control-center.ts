@@ -1,6 +1,8 @@
 // PTW control center, insights and paper-permit scan: client types + helpers.
 // Backend: safeops_360_bakend/app/routers/ptw_cc.py (via the /api catch-all proxy).
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type Severity = "critical" | "high" | "medium" | "low";
 
 export type CcPermit = {
@@ -184,7 +186,7 @@ export function fmtMinutes(m: number | null | undefined): string {
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return parseApiDate(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 }
 
 export function fmtHours(h: number | null | undefined): string {

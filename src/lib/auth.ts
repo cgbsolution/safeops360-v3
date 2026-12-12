@@ -1,5 +1,6 @@
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { autoLoginAccount, isAutoLoginSession } from "./auth/auto-login";
 import { invalidateUserPermissions } from "./auth/permissions";
 import { backendFetch } from "./backend-fetch";
 import { backendBaseUrl, backendCandidates } from "./backend-hosts";
@@ -160,6 +161,8 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
+        // Auto-login sites run on the one configured account only.
+        if (autoLoginAccount()) throw new Error("AUTO_LOGIN_ONLY");
         if (!BACKEND_URL) {
           console.error("[auth] cannot authenticate: BACKEND_URL is unset");
           throw new Error("BACKEND_UNREACHABLE");
@@ -168,6 +171,18 @@ export const authOptions: NextAuthOptions = {
         // credentials or is unreachable, login fails — there is no DB
         // fallback. The frontend has no direct database access.
         return authorizeViaBackend(credentials.email, credentials.password);
+      }
+    }),
+    // Signs the visitor in as the AUTO_LOGIN_EMAIL account. Takes no input: the
+    // email and password stay on the server. Off unless both env vars are set.
+    CredentialsProvider({
+      id: "auto-login",
+      name: "Auto login",
+      credentials: {},
+      async authorize() {
+        const account = autoLoginAccount();
+        if (!account) return null;
+        return authorizeViaBackend(account.email, account.password);
       }
     })
   ],
@@ -202,6 +217,10 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
+      // An empty session reads as "signed out", which sends the visitor through
+      // /login and back in as the auto-login account. Covers people still signed
+      // in as someone else, and an expired backend token.
+      if (autoLoginAccount() && !isAutoLoginSession(token)) return {} as typeof session;
       if (session.user) {
         (session.user as any).id = token.sub;
         (session.user as any).role = token.role;

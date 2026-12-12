@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { AccessRestricted } from "@/components/access-restricted";
 import { requirePermission } from "@/lib/auth/server";
 import { EaiReviewForm } from "./review-form";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,7 @@ export default async function EaiReviewCyclePage(
               items={[
                 ["Trigger", cycle.triggeredBy.replace(/_/g, " ")],
                 ["Status", cycle.status.replace(/_/g, " ")],
-                ["Scheduled", new Date(cycle.scheduledFor).toLocaleDateString()],
+                ["Scheduled", formatDate(cycle.scheduledFor)],
                 ["Entry", cycle.entryTitle ?? "—"],
                 ["Study", cycle.studyNumber ?? "—"],
               ]}

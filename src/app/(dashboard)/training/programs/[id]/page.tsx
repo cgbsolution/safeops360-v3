@@ -9,6 +9,7 @@ import { ShieldAlert, Lock, GraduationCap, ClipboardList, Sparkles } from "lucid
 import { ProgramApprovalActions } from "@/components/training/program-approval-actions";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -284,7 +285,7 @@ export default async function TrainingProgramDetailPage(props: {
                 <Row label="Approved by" value={program.approvedBy?.name ?? "—"} />
                 <Row
                   label="Approved at"
-                  value={new Date(program.approvedAt).toLocaleString()}
+                  value={formatDateTime(program.approvedAt)}
                 />
               </CardContent>
             </Card>

@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import { Loader2, Users, Plus, X } from "lucide-react";
 import { QCC_MEMBER_ROLE_LABEL } from "../../_meta-p2";
 import { Select, SelectItem } from "@/components/ui/select";
+import { plantToday } from "@/lib/utils";
 
 type Area = { id: string; name: string };
 type Member = { userId: string; name: string; memberRole: string };
@@ -45,7 +46,7 @@ export function TeamForm({
     leaderName: "",
     facilitatorId: null as string | null,
     facilitatorName: "",
-    formedOn: new Date().toISOString().slice(0, 10)
+    formedOn: plantToday()
   });
   const [members, setMembers] = useState<Member[]>([]);
   const [pending, setPending] = useState<{ id: string | null; name: string }>({

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { backendFetch, BackendError } from "@/lib/backend/fetch";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -114,9 +115,9 @@ export async function GET(req: NextRequest) {
           priority: c.priority,
           state: c.state.replace(/_/g, " "),
           owner: c.primaryOwnerName ?? "",
-          detected: c.detectedAt ? new Date(c.detectedAt).toLocaleDateString() : "",
-          created: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "",
-          target: c.closureTargetDate ? new Date(c.closureTargetDate).toLocaleDateString() : "",
+          detected: c.detectedAt ? formatDate(c.detectedAt) : "",
+          created: c.createdAt ? formatDate(c.createdAt) : "",
+          target: c.closureTargetDate ? formatDate(c.closureTargetDate) : "",
           open: c.daysOpen,
           overdue: c.daysOverdue,
           actions: c.actionCount

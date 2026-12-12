@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { formatDate } from "@/lib/utils";
 
 const INPUT =
   "flex h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600";
@@ -708,7 +709,7 @@ export function RecurrenceCheckForm({
       <h3 className="text-sm font-semibold">Recurrence Check</h3>
       <div className="text-xs text-slate-600">
         {dueDate
-          ? `Scheduled for ${new Date(dueDate).toLocaleDateString()}. Has the same issue recurred since closure?`
+          ? `Scheduled for ${formatDate(dueDate)}. Has the same issue recurred since closure?`
           : "Has the same issue recurred since closure?"}
       </div>
       {error && (

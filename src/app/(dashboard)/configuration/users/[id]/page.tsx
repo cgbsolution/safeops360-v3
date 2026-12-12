@@ -10,6 +10,7 @@ import { Can } from "@/components/auth/can";
 import { requirePermission } from "@/lib/auth/server";
 import { UserRoleManager } from "../user-role-manager";
 import { UserActions } from "../user-actions";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function UserDetailPage(props: { params: Promise<{ id: stri
   });
 
   // Resolve effective permissions (union across all active role grants)
-  const activeUserRoles = (u.userRoles as any[]).filter((r) => !r.validTo || new Date(r.validTo) > new Date());
+  const activeUserRoles = (u.userRoles as any[]).filter((r) => !r.validTo || parseApiDate(r.validTo) > new Date());
   const allRolePermissions = await prisma.rolePermission.findMany({
     where: { roleId: { in: activeUserRoles.map((r) => r.roleId) } },
     include: { permission: true }
@@ -93,7 +94,7 @@ export default async function UserDetailPage(props: { params: Promise<{ id: stri
             <Field icon={<Briefcase size={12} />} label="Designation" value={u.designation ?? "—"} />
             <Field icon={<Building2 size={12} />} label="Plant" value={u.plant ? `${u.plant.name} (${u.plant.code})` : "—"} />
             <Field icon={<Building2 size={12} />} label="Department" value={u.department ?? "—"} />
-            <Field icon={null} label="Joined" value={new Date(u.createdAt).toLocaleDateString()} />
+            <Field icon={null} label="Joined" value={formatDate(u.createdAt)} />
             <div className="pt-2 border-t mt-2">
               <span className="text-slate-500 text-xs uppercase tracking-wide">Primary role</span>
               <div className="mt-1">

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { backendFetch } from "@/lib/backend/fetch";
 import { PageHeader } from "@/components/page-header";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { ArrowLeft, CheckCircle2, Circle, Clock, XCircle, AlertTriangle, Paperclip } from "lucide-react";
 import {
   CLASSIFICATION_CHIP,
@@ -118,7 +118,7 @@ type CRDetail = {
 };
 
 function fmt(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString() : "—";
+  return iso ? formatDate(iso) : "—";
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

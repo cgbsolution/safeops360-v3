@@ -28,6 +28,7 @@ import { AccessLogTable } from "./candidate-detail";
 import { MultiCombobox, PlantPicker } from "./controls";
 import { useAsync, usePlantParam, useVisionCapabilities } from "./use-vision";
 import { AccessNote, ErrorBox, Loading, NoticeBox, Section } from "./ui";
+import { plantToday } from "@/lib/utils";
 
 const ESCALATION_ROLES = [
   { value: "SUPERVISOR", label: "Supervisor" },
@@ -445,7 +446,7 @@ function AccessLogViewer({ plantId, datasetEnabled }: { plantId: string | null; 
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `vision-dataset-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `vision-dataset-${plantToday()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setExportMsg("Exported. The keyframe links inside expire within 5 minutes and each was logged.");

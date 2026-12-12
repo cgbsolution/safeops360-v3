@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { Plus, CheckCircle2, ShieldCheck, Trash2 } from "lucide-react";
 import { Can } from "@/components/auth/can";
+import { formatDate } from "@/lib/utils";
 
 const CAPA_TYPE = ["CORRECTION", "CORRECTIVE_ACTION", "PREVENTIVE_ACTION"] as const;
 
@@ -109,9 +110,9 @@ export function FindingCapaList({
                 <p className="text-sm mt-2">{c.description}</p>
                 <div className="text-xs text-slate-500 mt-2 flex flex-wrap gap-3">
                   <span>Owner: {c.owner?.name ?? "— unassigned"}</span>
-                  {c.dueDate && <span>Due: {new Date(c.dueDate).toLocaleDateString()}</span>}
-                  {c.completedBy && <span>Completed by {c.completedBy.name} on {c.completedAt?.toLocaleDateString()}</span>}
-                  {c.verifiedBy && <span>Verified by {c.verifiedBy.name} on {c.verifiedAt?.toLocaleDateString()}</span>}
+                  {c.dueDate && <span>Due: {formatDate(c.dueDate)}</span>}
+                  {c.completedBy && <span>Completed by {c.completedBy.name} on {formatDate(c.completedAt)}</span>}
+                  {c.verifiedBy && <span>Verified by {c.verifiedBy.name} on {formatDate(c.verifiedAt)}</span>}
                 </div>
                 {c.evidenceNote && (
                   <div className="mt-2 text-xs italic text-slate-600">Evidence: {c.evidenceNote}</div>

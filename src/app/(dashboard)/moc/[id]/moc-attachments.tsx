@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 // MOC supporting-documents uploader + list. Two-phase Supabase signed-URL flow
 // (clone of components/erm/risk-attachments.tsx) retargeted to the MOC
@@ -61,7 +62,7 @@ function fmtSize(bytes: number): string {
 }
 function fmtWhen(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    return parseApiDate(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
   } catch {
     return iso;
   }

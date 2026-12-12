@@ -24,10 +24,17 @@ export const APP_TIME_ZONE = process.env.NEXT_PUBLIC_APP_TIMEZONE || "Asia/Kolka
  * Parse an API timestamp. The backend stores UTC in zone-less columns, so a
  * date-time with no offset ("2026-11-30T12:14:00") is UTC — `new Date()` would
  * read it as browser-local time and show it 5 h 30 min early in IST.
+ *
+ * The API always sends seconds. A value without them ("2026-11-30T12:14") is what a person
+ * typed into a date-and-time box (a form answer kept as entered): plant time already.
  */
 export function parseApiDate(iso: string | Date): Date {
   if (iso instanceof Date) return iso;
-  return new Date(/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(iso) ? `${iso}Z` : iso);
+  if (/T\d{2}:\d{2}$/.test(iso)) {
+    const asUtc = new Date(`${iso}:00Z`);
+    return new Date(2 * asUtc.getTime() - Date.parse(`${plantNow(asUtc)}:00Z`));
+  }
+  return new Date(/T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(iso) ? `${iso}Z` : iso);
 }
 
 export function formatDate(date: Date | string | null | undefined): string {
@@ -54,9 +61,33 @@ export function formatDateTime(date: Date | string | null | undefined): string {
   });
 }
 
+/** Time of day on the plant clock: "02:41 pm". */
+export function formatTime(date: Date | string | null | undefined): string {
+  if (!date) return "—";
+  return parseApiDate(date).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+}
+
+/** Now on the plant clock, as a date-and-time input takes it: "2026-12-11T14:41".
+ *  `toISOString()` is UTC: in IST it opens a form 5 h 30 min early, and on yesterday's date
+ *  until 05:30. */
+export function plantNow(at: Date = new Date()): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(at).map((x) => [x.type, x.value])
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/** Today on the plant clock, as a date input takes it: "2026-12-11". */
+export function plantToday(at: Date = new Date()): string {
+  return plantNow(at).slice(0, 10);
+}
+
 export function daysBetween(a: Date | string, b: Date | string = new Date()): number {
-  const da = typeof a === "string" ? new Date(a) : a;
-  const db = typeof b === "string" ? new Date(b) : b;
+  const da = parseApiDate(a);
+  const db = parseApiDate(b);
   return Math.floor((db.getTime() - da.getTime()) / (1000 * 60 * 60 * 24));
 }
 

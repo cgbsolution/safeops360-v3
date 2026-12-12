@@ -17,6 +17,7 @@ import { buildHeroFromRecords } from "@/lib/insight-hero-from-records";
 import { fetchInsights } from "@/lib/insights";
 import { Plus, FileDown } from "lucide-react";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -135,7 +136,7 @@ export default async function CapaListPage(
   const capaOpen = data.items.filter((c) => CAPA_OPEN.has(c.state));
   const capaHero = buildHeroFromRecords(
     data.items.map((c) => ({
-      date: new Date(c.createdAt),
+      date: parseApiDate(c.createdAt),
       open: CAPA_OPEN.has(c.state),
       severity: c.severity,
       group: (c.sourceCategoryCode ?? "OTHER").replace(/_/g, " ")
@@ -358,7 +359,7 @@ export default async function CapaListPage(
                     )}
                   </TableCell>
                   <TableCell className="px-4 py-3 text-xs text-slate-700">
-                    {c.closureTargetDate ? new Date(c.closureTargetDate).toLocaleDateString() : "—"}
+                    {c.closureTargetDate ? formatDate(c.closureTargetDate) : "—"}
                   </TableCell>
                 </TableRow>
               ))}

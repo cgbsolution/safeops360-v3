@@ -24,6 +24,7 @@ import {
   BarChart3,
   FileText,
 } from "lucide-react";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 type SiteDetail = {
   id: string;
@@ -110,7 +111,7 @@ function gateResultClass(result: string): string {
 
 function fmtDate(d: string | null): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return parseApiDate(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 function fmtCurrency(v: number | null): string {
@@ -119,7 +120,7 @@ function fmtCurrency(v: number | null): string {
 }
 
 function fmtDateTime(d: string): string {
-  return new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return parseApiDate(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
 }
 
 // ─── Lifecycle progress steps ────────────────────────────────────────────────

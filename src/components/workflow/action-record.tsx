@@ -1,6 +1,6 @@
 import { CheckCircle2, ClipboardCheck, Paperclip, RotateCcw, ShieldCheck, UserCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { formatDateTime, cn } from "@/lib/utils";
+import { formatDateTime, cn, parseApiDate } from "@/lib/utils";
 import { formatPartyMeta, formatPartyName } from "@/lib/users/user-ref";
 import type { Party } from "@/lib/workflow/party";
 
@@ -131,7 +131,7 @@ export function ActionRecordPanel({
   // Chronological — a rework loop reads as execute → reject → execute again,
   // which is exactly the story a reviewer needs.
   const ordered = [...entries].sort(
-    (a, b) => new Date(a.performedAt).getTime() - new Date(b.performedAt).getTime()
+    (a, b) => parseApiDate(a.performedAt).getTime() - parseApiDate(b.performedAt).getTime()
   );
 
   // A verifier rejection and a checker rejection mean different things; use the

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertTriangle, Eye, FileCheck, Hourglass, Inbox as InboxIcon, Send } from "lucide-react";
-import { formatDateTime, humanize, cn } from "@/lib/utils";
+import { formatDateTime, humanize, cn, parseApiDate } from "@/lib/utils";
 import { MarkAllReadButton } from "./mark-all-read";
 import { formatPartyMeta, formatPartyName } from "@/lib/users/user-ref";
 
@@ -410,7 +410,7 @@ function computeSla(dueAt: string | null, isOverdue?: boolean) {
       ? { label: "Overdue", cls: "bg-rose-100 text-rose-700 border-rose-200" }
       : { label: "No SLA", cls: "bg-slate-100 text-slate-600 border-slate-200" };
   }
-  const hoursLeft = (new Date(dueAt).getTime() - Date.now()) / (1000 * 60 * 60);
+  const hoursLeft = (parseApiDate(dueAt).getTime() - Date.now()) / (1000 * 60 * 60);
   if (hoursLeft < 0 || isOverdue) {
     return {
       label: `Overdue ${Math.abs(Math.round(hoursLeft))}h`,

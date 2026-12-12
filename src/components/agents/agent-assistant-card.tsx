@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { usePermission } from "@/components/auth/can";
 import { AlertCircle, AlertTriangle, Check, CircleDashed, Loader2, Sparkles, X as XIcon, Zap } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate } from "@/lib/utils";
 
 const POLL_INTERVAL_MS = 2500;
 const POLL_MAX_MS = 240_000;
@@ -117,7 +117,7 @@ export function AgentAssistantCard({
         if (!inv || !inv.id || cancelled) return;
         setInvocation((cur) => cur ?? inv);
         if (inv.status === "RUNNING") {
-          startTimeRef.current = inv.invokedAt ? new Date(inv.invokedAt).getTime() : Date.now();
+          startTimeRef.current = inv.invokedAt ? parseApiDate(inv.invokedAt).getTime() : Date.now();
           const token = { cancelled: false };
           pollAbortRef.current = token;
           pollUntilDone(inv.id, token);

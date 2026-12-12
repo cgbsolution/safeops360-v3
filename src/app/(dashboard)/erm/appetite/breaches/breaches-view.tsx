@@ -7,7 +7,7 @@ import { X, AlertTriangle, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn, plantToday } from "@/lib/utils";
 import { BREACH_STATUS_CHIP, type AppetiteBreach } from "@/app/(dashboard)/erm/lib-p2";
 import { fmtDate } from "@/app/(dashboard)/erm/lib";
 import { Label } from "@/components/ui/label";
@@ -126,7 +126,7 @@ function BreachDrawer({ breach, onClose }: { breach: AppetiteBreach; onClose: ()
     d.setDate(d.getDate() + 90);
     return d.toISOString().slice(0, 10);
   })();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
 
   async function submit() {
     setErr(null);

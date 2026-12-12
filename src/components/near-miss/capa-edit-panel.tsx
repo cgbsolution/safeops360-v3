@@ -11,6 +11,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { UserPicker } from "@/components/ui/user-picker";
 import { Save, Loader2, ClipboardCheck } from "lucide-react";
 import { errorText } from "@/lib/client-errors";
+import { plantToday, APP_TIME_ZONE } from "@/lib/utils";
 
 const ROOT_CAUSE_CATEGORIES = [
   "Procedural",
@@ -55,7 +56,7 @@ export function CapaEditPanel({
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
 
   async function save() {
     setBusy(true);
@@ -73,7 +74,7 @@ export function CapaEditPanel({
     });
     setBusy(false);
     if (r.ok) {
-      setSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+      setSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }));
       router.refresh();
     } else {
       const j = await r.json().catch(() => ({}));

@@ -10,7 +10,7 @@
 
 import * as React from "react";
 import { ChevronDown, CalendarClock } from "lucide-react";
-import { APP_TIME_ZONE, cn } from "@/lib/utils";
+import { APP_TIME_ZONE, cn, parseApiDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export type TargetDateHistoryRow = {
@@ -34,7 +34,7 @@ const SOURCE_LABELS: Record<string, string> = {
 // Site wall-clock, not the runtime's zone — see APP_TIME_ZONE in lib/utils.
 function fmtDate(v: string | Date | null | undefined) {
   if (!v) return "not set";
-  return new Date(v).toLocaleDateString("en-IN", {
+  return parseApiDate(v).toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -43,7 +43,7 @@ function fmtDate(v: string | Date | null | undefined) {
 }
 
 function fmtStamp(v: string | Date) {
-  return new Date(v).toLocaleString("en-IN", {
+  return parseApiDate(v).toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",

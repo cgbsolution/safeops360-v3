@@ -31,6 +31,7 @@ import {
 } from "./_meta-p2";
 import { BenefitCard, BlockerNote } from "./ui-p2";
 import { Select, SelectItem } from "@/components/ui/select";
+import { formatDate } from "@/lib/utils";
 
 const BENEFIT_TYPES = Object.keys(BENEFIT_TYPE_LABEL);
 const WINDOWS = [1, 3, 6, 12];
@@ -315,7 +316,7 @@ export function BenefitPanel({
                     <ul className="mt-2 space-y-1">
                       {b.readings.map((r) => (
                         <li key={r.id} className="flex justify-between">
-                          <span>{r.periodLabel ?? new Date(r.readingAt).toLocaleDateString()}</span>
+                          <span>{r.periodLabel ?? formatDate(r.readingAt)}</span>
                           <span className="tabular-nums text-slate-700">{r.actualValue}</span>
                         </li>
                       ))}

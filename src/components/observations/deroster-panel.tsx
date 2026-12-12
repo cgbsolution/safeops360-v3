@@ -31,7 +31,7 @@ import {
   UserRound,
   XCircle,
 } from "lucide-react";
-import { APP_TIME_ZONE, cn } from "@/lib/utils";
+import { APP_TIME_ZONE, cn, parseApiDate } from "@/lib/utils";
 
 const MIN_REASON = 10;
 
@@ -86,7 +86,7 @@ type AuditEvent = {
 function fmt(iso?: string | null) {
   if (!iso) return "—";
   // Site wall-clock, not the runtime's zone — see APP_TIME_ZONE in lib/utils.
-  return new Date(iso).toLocaleString("en-IN", {
+  return parseApiDate(iso).toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -104,7 +104,7 @@ function Countdown({ dueAt, escalated }: { dueAt: string; escalated: boolean }) 
     return () => clearInterval(t);
   }, []);
 
-  const diffMs = new Date(dueAt).getTime() - now;
+  const diffMs = parseApiDate(dueAt).getTime() - now;
   const overdue = diffMs < 0;
   const mins = Math.floor(Math.abs(diffMs) / 60_000);
   const h = Math.floor(mins / 60);

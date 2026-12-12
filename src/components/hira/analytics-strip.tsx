@@ -5,6 +5,7 @@ import {
   type AnalyticsStripData,
 } from "@/components/dashboard/analytics-strip";
 import { last12Months, bucketCounts } from "@/lib/dashboard/strip";
+import { parseApiDate } from "@/lib/utils";
 
 // HIRA — Risk Register analytics strip — pure 3-tier (FastAPI) module.
 //
@@ -47,13 +48,13 @@ export async function HiraAnalyticsStrip() {
     );
 
     const reviewDates = items
-      .map((it) => (it.nextScheduledReviewDate ? new Date(it.nextScheduledReviewDate) : null))
+      .map((it) => (it.nextScheduledReviewDate ? parseApiDate(it.nextScheduledReviewDate) : null))
       .filter((d): d is Date => d !== null);
     const reviewsOverdue = reviewDates.filter((d) => d < now).length;
     const reviewsDue30 = reviewDates.filter((d) => d >= now && d <= in30).length;
 
     const initiatedCounts = bucketCounts(
-      items.map((it) => new Date(it.initiatedAt)),
+      items.map((it) => parseApiDate(it.initiatedAt)),
       buckets
     );
     const startedThisMonth = initiatedCounts[11];

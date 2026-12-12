@@ -3,6 +3,7 @@
 // (proxied to the Python backend by src/app/api/[...path]/route.ts).
 
 import { readApiError } from "@/lib/client-errors";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 export type PlantOption = { id: string; code: string; name: string };
 
@@ -60,10 +61,10 @@ export function label(code: string | null | undefined): string {
 
 export function fmtDate(iso: string | null | undefined, withTime = false): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   return withTime
-    ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    ? d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE })
+    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 /** <Input type="date"> value → ISO at local midnight. */
@@ -74,7 +75,7 @@ export function dateToIso(v: string): string | null {
 /** ISO → <Input type="date"> value. */
 export function isoToDate(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseApiDate(iso);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

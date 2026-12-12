@@ -1,6 +1,8 @@
 // Shared types + presentation constants for the ERM Cross-Domain RCA module.
 // Mirrors the Pydantic API contract in app/schemas/rca.py.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type RiskDomain =
   | "OPERATIONAL" | "FINANCIAL" | "COMPLIANCE" | "EXTERNAL"
   | "REPUTATIONAL" | "CYBER" | "STRATEGIC" | "ESG";
@@ -128,7 +130,7 @@ export const CONTRIB_LABEL: Record<ContributionType, string> = {
 export function fmtDate(d?: string | null): string {
   if (!d) return "—";
   try {
-    return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    return parseApiDate(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
   } catch {
     return "—";
   }

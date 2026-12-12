@@ -35,7 +35,7 @@ import {
   Upload,
   X
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, plantNow } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { readNamedInput, setNamedInput, toOptions, useCopilotForm } from "@/components/copilot/use-copilot-form";
 
@@ -133,7 +133,7 @@ export function NearMissForm({ plants }: { plants: Plant[] }) {
   const [equipmentList, setEquipmentList] = useState<{ id: string; code: string; name: string }[]>([]);
   const [equipmentId, setEquipmentId] = useState<string>("");
 
-  const today = new Date().toISOString().slice(0, 16);
+  const today = plantNow();
   const selectedPlant = useMemo(() => plants.find((p) => p.id === plantId), [plants, plantId]);
   const photoMandatory = severity === "HIGH" || severity === "CRITICAL";
   const validPhotos = photos.filter((p) => !p.error);

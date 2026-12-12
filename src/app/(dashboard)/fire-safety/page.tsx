@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { FireNav, FireStatusBadge } from "@/components/fire/shared";
 import { fireLabel, type FireDashboard } from "@/lib/fire/api";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export default async function FireSafetyPage() {
                     <Link key={e.id} href={`/fire-safety/equipment/${e.id}`} className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-slate-50">
                       <span className="font-medium text-primary-700">{e.equipmentCode}</span>
                       <span className="truncate text-xs text-slate-500">{fireLabel(e.type)} · {e.location}</span>
-                      <span className="ml-auto text-[11px] text-rose-600">due {e.nextInspectionDueDate ? new Date(e.nextInspectionDueDate).toLocaleDateString("en-IN") : "—"}</span>
+                      <span className="ml-auto text-[11px] text-rose-600">due {e.nextInspectionDueDate ? formatDate(e.nextInspectionDueDate) : "—"}</span>
                     </Link>
                   ))}
                 </div>

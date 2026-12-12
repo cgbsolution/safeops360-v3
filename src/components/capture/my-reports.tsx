@@ -15,6 +15,7 @@ import { captureDb, onOutboxChanged, type OutboxEntry } from "@/lib/capture/db";
 import { taxonomyIcon } from "./icons";
 import { SyncChip } from "./sync-chip";
 import { BigButton, MX } from "./ui";
+import { formatDateTime, formatDate } from "@/lib/utils";
 
 const STATUS_KEY: Record<SubmissionOut["status"], MsgKey> = {
   submitted: "status_submitted",
@@ -119,7 +120,7 @@ export function MyReports() {
                 <p className="truncate text-base font-semibold text-[#0B1F4D]">
                   {lp?.primary ?? entry.summary.type.replace("_", " ")}
                 </p>
-                <p className="text-xs text-[#5A6273]">{new Date(entry.createdAt).toLocaleString()}</p>
+                <p className="text-xs text-[#5A6273]">{formatDateTime(new Date(entry.createdAt))}</p>
               </div>
               <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#B7791F] px-3 py-1.5 text-sm font-semibold text-white">
                 <Clock className="h-4 w-4" />
@@ -142,7 +143,7 @@ export function MyReports() {
                 <p className="truncate text-base font-semibold text-[#0B1F4D]">{lp?.primary ?? sub.number}</p>
                 <p className="truncate font-mono text-xs text-[#5A6273]">
                   {sub.number}
-                  {sub.createdAt ? ` · ${new Date(sub.createdAt).toLocaleDateString()}` : ""}
+                  {sub.createdAt ? ` · ${formatDate(sub.createdAt)}` : ""}
                 </p>
                 <div className="mt-1 flex items-center gap-2 text-[#5A6273]">
                   {sub.attachments.some((a) => a.kind === "PHOTO" || a.kind === "VIDEO") ? <Camera className="h-4 w-4" /> : null}

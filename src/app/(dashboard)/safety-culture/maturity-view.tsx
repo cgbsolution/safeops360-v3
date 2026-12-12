@@ -13,6 +13,7 @@ import {
   type MaturityProfile,
 } from "./lib";
 import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/utils";
 
 export function MaturityView({
   rollup,
@@ -209,7 +210,7 @@ function SiteDetailPanel({ detail, onClose }: { detail: MaturityProfile | null; 
       {msg && <p className="mt-2 text-xs text-slate-500">{msg}</p>}
       {detail.lastCalculatedAt && (
         <p className="mt-2 text-[11px] text-slate-400">
-          Last calculated {new Date(detail.lastCalculatedAt).toLocaleString()}
+          Last calculated {formatDateTime(detail.lastCalculatedAt)}
         </p>
       )}
     </div>

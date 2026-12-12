@@ -19,7 +19,7 @@ import { usePermission } from "@/components/auth/can";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate } from "@/lib/utils";
 import { downloadCsv, stamp } from "../csv";
 import { certificationRegisterCsv } from "../registers-csv";
 import {
@@ -220,7 +220,7 @@ export function CertificationsRegisterView({ data }: { data: CertificationRegist
         case "status":
           return STATUS_RANK[r.status] ?? 9;
         case "expiryDate":
-          return r.expiryDate ? new Date(r.expiryDate).getTime() : Number.POSITIVE_INFINITY;
+          return r.expiryDate ? parseApiDate(r.expiryDate).getTime() : Number.POSITIVE_INFINITY;
         case "daysToExpiry":
           return r.daysToExpiry ?? Number.POSITIVE_INFINITY;
         default:

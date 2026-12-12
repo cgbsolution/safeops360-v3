@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { CheckCircle2, XCircle, UserMinus, Clock, AlertCircle } from "lucide-react";
-import { daysBetween, formatDateTime, cn } from "@/lib/utils";
+import { daysBetween, formatDateTime, cn, parseApiDate } from "@/lib/utils";
 import { UserPicker } from "@/components/ui/user-picker";
 import { stepDisplayName } from "@/lib/flra/terminology";
 import {
@@ -361,7 +361,7 @@ export function ReassignDialog({
 function computeSlaBadge(dueAt: Date | string | null | undefined) {
   if (!dueAt) return { label: "No SLA", className: "bg-slate-100 text-slate-600 border-slate-200" };
   const diff = daysBetween(new Date(), dueAt) * 24; // hours-ish via days*24
-  const hoursLeft = (new Date(dueAt).getTime() - Date.now()) / (1000 * 60 * 60);
+  const hoursLeft = (parseApiDate(dueAt).getTime() - Date.now()) / (1000 * 60 * 60);
   if (hoursLeft < 0) return { label: `Overdue by ${Math.abs(Math.round(hoursLeft))}h`, className: "bg-rose-100 text-rose-700 border-rose-200" };
   if (hoursLeft < 24) return { label: `${Math.round(hoursLeft)}h left`, className: "bg-amber-100 text-amber-700 border-amber-200" };
   return { label: `${Math.round(hoursLeft / 24)}d left`, className: "bg-emerald-100 text-emerald-700 border-emerald-200" };

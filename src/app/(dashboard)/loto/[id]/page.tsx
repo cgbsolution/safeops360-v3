@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Can } from "@/components/auth/can";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import {
   AlertTriangle,
   Camera,
@@ -153,10 +153,10 @@ export default async function LotoProcedurePage(props: {
         <Meta label="Next review">
           <div className={cn("text-slate-800", overdue && "font-semibold text-rose-700")}>
             {procedure.review.nextReviewDueAt
-              ? new Date(procedure.review.nextReviewDueAt).toLocaleDateString("en-IN", {
+              ? parseApiDate(procedure.review.nextReviewDueAt).toLocaleDateString("en-IN", {
                   day: "2-digit",
                   month: "short",
-                  year: "numeric"
+                  year: "numeric", timeZone: APP_TIME_ZONE
                 })
               : "Not scheduled"}
           </div>
@@ -365,10 +365,10 @@ export default async function LotoProcedurePage(props: {
                       {v.changeSummary ?? "—"}
                     </TableCell>
                     <TableCell className="text-muted-foreground py-2 align-top text-xs">
-                      {new Date(v.createdAt).toLocaleDateString("en-IN", {
+                      {parseApiDate(v.createdAt).toLocaleDateString("en-IN", {
                         day: "2-digit",
                         month: "short",
-                        year: "numeric"
+                        year: "numeric", timeZone: APP_TIME_ZONE
                       })}
                       {v.createdByName && (
                         <div className="text-muted-foreground">{v.createdByName}</div>

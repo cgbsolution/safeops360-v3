@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { BandBadge } from "@/components/erm/shared";
 import { BAND_HEX, fmtDate } from "@/app/(dashboard)/erm/lib";
 import { CRITICALITY_CHIP, type ProcessListResponse, type PlanListResponse } from "@/app/(dashboard)/erm/lib-p3";
+import { parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -44,14 +45,14 @@ const KIND_ACCENT: Record<string, string> = { RISK: "#94a3b8", BIA: "#8b5cf6", P
 
 function overdueFrom(date: string | null): number {
   if (!date) return 0;
-  const diff = Date.now() - new Date(date).getTime();
+  const diff = Date.now() - parseApiDate(date).getTime();
   return diff > 0 ? Math.floor(diff / 86_400_000) : 0;
 }
 
 function monthKey(d: string | null): string {
   if (!d) return "0000-00";
   try {
-    const dt = new Date(d);
+    const dt = parseApiDate(d);
     return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
   } catch {
     return "0000-00";
@@ -122,8 +123,8 @@ export default async function ReviewCalendarPage(props: {
   const sortedKeys = [...groups.keys()].sort();
   for (const k of sortedKeys) {
     groups.get(k)!.sort((a, b) => {
-      const da = a.nextReviewDate ? new Date(a.nextReviewDate).getTime() : Infinity;
-      const db = b.nextReviewDate ? new Date(b.nextReviewDate).getTime() : Infinity;
+      const da = a.nextReviewDate ? parseApiDate(a.nextReviewDate).getTime() : Infinity;
+      const db = b.nextReviewDate ? parseApiDate(b.nextReviewDate).getTime() : Infinity;
       return da - db;
     });
   }

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { UserPicker } from "@/components/ui/user-picker";
 import { parseApiError } from "@/lib/api-error";
 import { Checkbox } from "@/components/ui/checkbox";
+import { plantToday } from "@/lib/utils";
 
 type Equipment = {
   id: string;
@@ -44,7 +45,7 @@ export function InspectionForm({ equipment }: { equipment: Equipment[] }) {
   const selectedEq = useMemo(() => equipment.find((e) => e.id === equipmentId), [equipment, equipmentId]);
   // B3: defensive parse of checklist template (was a hard JSON.parse before)
   const checklist = useMemo(() => safeParseList(selectedEq?.checklistTemplate), [selectedEq]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = plantToday();
 
   const [results, setResults] = useState<Record<string, string>>({});
 

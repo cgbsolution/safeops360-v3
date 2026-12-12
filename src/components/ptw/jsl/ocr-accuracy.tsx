@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePolling } from "@/hooks/use-polling";
 import { CHROME, NEUTRAL_BAR } from "@/lib/design/midnight";
-import { cn, humanize } from "@/lib/utils";
+import { cn, humanize, parseApiDate } from "@/lib/utils";
 import { plantTimeText, type ManualField, type OcrAccuracy, type OcrPermitRow } from "@/lib/ptw/jsl-cwp";
 
 type PlantOption = { id: string; name: string };
@@ -142,7 +142,7 @@ function WeekBars({ points }: { points: OcrAccuracy["trend"] }) {
   const config: ChartConfig = { pct: { label: "Filled by hand (%)", color: NEUTRAL_BAR } };
   const data = points.map((p) => ({
     ...p,
-    label: new Date(`${p.week}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" }),
+    label: parseApiDate(`${p.week}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" }),
   }));
   const tick = { fontSize: 11, fill: CHROME.muted };
   return (

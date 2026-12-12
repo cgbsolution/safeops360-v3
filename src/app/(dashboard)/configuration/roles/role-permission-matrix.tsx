@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Save, Loader2 } from "lucide-react";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { errorText } from "@/lib/client-errors";
+import { formatTime } from "@/lib/utils";
 
 const SCOPES = ["ALL_PLANTS", "OWN_PLANT", "OWN_DEPARTMENT", "OWN_RECORDS"] as const;
 type Scope = typeof SCOPES[number];
@@ -91,7 +92,7 @@ export function RolePermissionMatrix({
     <div>
       <div className="flex items-center justify-between mb-3 sticky top-0 bg-white py-2 z-10">
         <div className="text-xs text-slate-500">
-          {dirty ? <span className="text-amber-700 font-medium">Unsaved changes</span> : savedAt ? `Saved ${savedAt.toLocaleTimeString()}` : "No changes"}
+          {dirty ? <span className="text-amber-700 font-medium">Unsaved changes</span> : savedAt ? `Saved ${formatTime(savedAt)}` : "No changes"}
         </div>
         <Button onClick={save} disabled={busy || !dirty}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}

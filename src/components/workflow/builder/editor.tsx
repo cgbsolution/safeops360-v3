@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
-import { cn, humanize } from "@/lib/utils";
+import { cn, humanize, APP_TIME_ZONE } from "@/lib/utils";
 
 import { StepNode, InserterNode, TriggerNode } from "./step-node";
 import { PropertiesPanel } from "./properties-panel";
@@ -379,7 +379,7 @@ function EditorInner({ initial }: { initial: DefinitionDTO }) {
       }
       // Update baseline so dirty state clears.
       setBaseline(JSON.stringify({ name: name.trim(), description: description.trim() ?? "", isActive, steps }));
-      setSaved("Saved · " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+      setSaved("Saved · " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }));
       router.refresh();
     } finally {
       setBusy(false);

@@ -18,6 +18,7 @@ import {
 } from "@/lib/rca/types";
 import { Save, Loader2, ClipboardCheck } from "lucide-react";
 import { errorText } from "@/lib/client-errors";
+import { APP_TIME_ZONE } from "@/lib/utils";
 
 // Editable by HSE_MANAGER / ADMIN while the incident workflow is open.
 // Captures classification + investigation team + RCA + CAPA in one panel.
@@ -91,7 +92,7 @@ export function InvestigationEditPanel({
     });
     setBusy(false);
     if (r.ok) {
-      setSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+      setSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE }));
       router.refresh();
     } else {
       const j = await r.json().catch(() => ({}));

@@ -7,7 +7,7 @@ import { WorkspaceTabs } from "@/components/analytics/workspace-tabs";
 import { REGISTERS } from "@/lib/registers";
 import { Button } from "@/components/ui/button";
 import { FilterTab, FilterTabsList } from "@/components/ui/filter-tabs";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 import { BookLock, Lock, Users } from "lucide-react";
 import {
   EXECUTION_STATUS_CHIP,
@@ -148,9 +148,9 @@ export default async function LotoExecutionsPage(props: {
                     </div>
                   )}
                   <div className="mt-1 text-slate-400">
-                    {new Date(ex.initiatedAt).toLocaleDateString("en-IN", {
+                    {parseApiDate(ex.initiatedAt).toLocaleDateString("en-IN", {
                       day: "2-digit",
-                      month: "short"
+                      month: "short", timeZone: APP_TIME_ZONE
                     })}
                   </div>
                 </div>

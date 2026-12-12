@@ -25,7 +25,7 @@ import {
   CheckCircle2,
   CircleDashed,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, plantNow, parseApiDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -190,7 +190,7 @@ function MeetingForm({
 }) {
   const router = useRouter();
   const [heldAt, setHeldAt] = useState(() =>
-    existing?.heldAt ? existing.heldAt.slice(0, 16) : new Date().toISOString().slice(0, 16),
+    existing?.heldAt ? plantNow(parseApiDate(existing.heldAt)) : plantNow(),
   );
   const [attendees, setAttendees] = useState<MeetingAttendee[]>(existing?.attendees ?? []);
   const [scopeConfirmed, setScopeConfirmed] = useState(!!existing?.scopeConfirmed);

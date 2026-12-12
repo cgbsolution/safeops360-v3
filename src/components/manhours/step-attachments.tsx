@@ -2,6 +2,7 @@
 
 import { Paperclip, FileText, AlertTriangle } from "lucide-react";
 import type { WizardSubmission } from "./wizard-types";
+import { formatDate } from "@/lib/utils";
 
 const SUGGESTED_DOCS: { category: string; label: string; required: boolean }[] = [
   { category: "ATTENDANCE_REPORT", label: "HR attendance system export", required: true },
@@ -87,7 +88,7 @@ export function StepAttachments({
                           <Paperclip size={12} /> {a.fileName}
                         </a>
                         <span className="text-xs text-slate-500">
-                          {new Date(a.uploadedAt).toLocaleDateString("en-IN")}
+                          {formatDate(a.uploadedAt)}
                         </span>
                       </li>
                     ))}

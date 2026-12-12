@@ -10,9 +10,10 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { errorMessage, plantApi, type PlantDetail } from "@/lib/plants/plant-admin";
 import { PlantIdentityFields, plantFormComplete, type PlantFormValues } from "./plant-identity-fields";
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
 
 function fmtDate(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  return iso ? parseApiDate(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE }) : "—";
 }
 
 export function PlantGeneralTab({ plant }: { plant: PlantDetail }) {

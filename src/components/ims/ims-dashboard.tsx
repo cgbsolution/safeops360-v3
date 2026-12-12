@@ -11,7 +11,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectItem } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, formatTime } from "@/lib/utils";
 import { fmtDate, imsFetch, label, qs, type ImsDashboard, type PlantOption } from "@/lib/ims/api";
 import { ALL_PLANTS, ErrorBox, PlantSelect, plantParam } from "./shared";
 
@@ -94,7 +94,7 @@ export function ImsDashboardView({ plants, defaultPlantId }: { plants: PlantOpti
         </Button>
         {d && (
           <span className="ml-auto text-[11px] text-slate-500">
-            {fmtDate(d.window.start)} to {fmtDate(d.window.end)} · updated {new Date(d.generatedAt).toLocaleTimeString("en-IN")} · auto-refresh 60 s
+            {fmtDate(d.window.start)} to {fmtDate(d.window.end)} · updated {formatTime(d.generatedAt)} · auto-refresh 60 s
           </span>
         )}
       </div>

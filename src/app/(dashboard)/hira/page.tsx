@@ -17,6 +17,7 @@ import { ObservationAnalyticsPanels } from "@/components/observations/analytics-
 import { buildHeroFromRecords } from "@/lib/insight-hero-from-records";
 import { fetchInsights } from "@/lib/insights";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { formatDate, parseApiDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -97,8 +98,8 @@ export default async function HiraStudiesPage(
 
   const studies = data.items.map((s) => ({
     ...s,
-    initiatedAt: new Date(s.initiatedAt),
-    nextScheduledReviewDate: s.nextScheduledReviewDate ? new Date(s.nextScheduledReviewDate) : null,
+    initiatedAt: parseApiDate(s.initiatedAt),
+    nextScheduledReviewDate: s.nextScheduledReviewDate ? parseApiDate(s.nextScheduledReviewDate) : null,
     plant: { name: s.plantName ?? "" },
     department: s.departmentName ? { name: s.departmentName } : null,
     area: s.areaName ? { name: s.areaName } : null,
@@ -276,7 +277,7 @@ export default async function HiraStudiesPage(
                     <TableCell className="px-4 py-3 text-slate-700">{s.teamLeader?.name ?? "—"}</TableCell>
                     <TableCell className="px-4 py-3 text-slate-700">
                       {s.nextScheduledReviewDate
-                        ? new Date(s.nextScheduledReviewDate).toLocaleDateString()
+                        ? formatDate(s.nextScheduledReviewDate)
                         : "—"}
                     </TableCell>
                   </TableRow>

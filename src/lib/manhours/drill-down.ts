@@ -14,6 +14,7 @@
 // ────────────────────────────────────────────────────────────────────────
 
 import type { PrismaClient } from "@prisma/client";
+import { formatDate } from "@/lib/utils";
 
 export interface DrillDownRecord {
   id: string;
@@ -156,7 +157,7 @@ export async function hydrateRecords(
         id: r.id,
         number: null,
         title: `${r.program.name} — ${r.employee.name}`,
-        meta: `${r.passed ? "Passed" : "Failed"} · valid till ${r.validUntil.toLocaleDateString("en-IN")}`,
+        meta: `${r.passed ? "Passed" : "Failed"} · valid till ${formatDate(r.validUntil)}`,
         date: r.date.toISOString(),
         href: `/training/${r.id}`
       }));
@@ -178,7 +179,7 @@ export async function hydrateRecords(
         id: r.id,
         number: r.number,
         title: `${r.equipment.name} (${r.equipment.code})`,
-        meta: `${r.status}${r.completedDate ? ` · completed ${r.completedDate.toLocaleDateString("en-IN")}` : ""}`,
+        meta: `${r.status}${r.completedDate ? ` · completed ${formatDate(r.completedDate)}` : ""}`,
         date: (r.completedDate ?? r.scheduledDate).toISOString(),
         href: `/inspections/${r.id}`
       }));

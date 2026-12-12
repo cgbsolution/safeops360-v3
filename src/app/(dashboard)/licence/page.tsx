@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLicence } from "@/components/licensing/licence-provider";
 import { LicenceUpload } from "@/components/licensing/licence-upload";
 import { FactoryModuleMatrix } from "@/components/licensing/factory-module-matrix";
+import { formatDate, formatDateTime } from "@/lib/utils";
 
 const STATUS_TONE: Record<string, string> = {
   ACTIVE: "bg-emerald-100 text-emerald-800 border-emerald-200",
@@ -78,7 +79,7 @@ export default function LicencePage() {
     );
   }
 
-  const dateFmt = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "—");
+  const dateFmt = (s: string | null) => (s ? formatDate(s) : "—");
   const usage = view.usage;
   const limits = view.limits;
 
@@ -191,7 +192,7 @@ export default function LicencePage() {
               <CardTitle>Diagnostics</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <Field label="Last validated" value={view.lastValidatedAt ? new Date(view.lastValidatedAt).toLocaleString() : "—"} />
+              <Field label="Last validated" value={view.lastValidatedAt ? formatDateTime(view.lastValidatedAt) : "—"} />
               {view.clockTamperWarning && (
                 <div className="text-xs text-rose-700">⚠ Clock rollback detected — validity enforced against last-seen time.</div>
               )}

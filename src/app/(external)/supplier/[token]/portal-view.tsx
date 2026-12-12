@@ -21,7 +21,7 @@ import {
   AlertTriangle, CheckCircle2, ChevronDown, Loader2, MessageSquare,
   Paperclip, ShieldCheck, Upload,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FACE_BLUR_HEADERS, protectPhoto } from "@/lib/privacy/face-blur";
@@ -148,7 +148,7 @@ export function SupplierPortalView({ token }: { token: string }) {
         <p className="mt-1 text-sm text-slate-600">
           Audit {audit.auditNumber}
           {supplier.vendorSiteRef ? ` · ${supplier.vendorSiteRef}` : ""}
-          {audit.closedAt ? ` · completed ${audit.closedAt.slice(0, 10)}` : ""}
+          {audit.closedAt ? ` · completed ${formatDate(audit.closedAt)}` : ""}
         </p>
 
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
@@ -171,7 +171,7 @@ export function SupplierPortalView({ token }: { token: string }) {
           </p>
           {data.expiresAt && (
             <p className="mt-2 text-[12px] text-slate-400">
-              This link works until {data.expiresAt.slice(0, 10)}.
+              This link works until {formatDate(data.expiresAt)}.
             </p>
           )}
         </div>
@@ -354,7 +354,7 @@ function FindingCard({
                 <div key={s.id} className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2 text-[12px]">
                   <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                     {s.kind === "EVIDENCE" ? <Paperclip size={11} /> : <MessageSquare size={11} />}
-                    {s.submittedAt?.slice(0, 10)}
+                    {s.submittedAt ? formatDate(s.submittedAt) : null}
                     {s.acknowledged && (
                       <span className="ml-auto font-semibold text-emerald-700">Reviewed</span>
                     )}

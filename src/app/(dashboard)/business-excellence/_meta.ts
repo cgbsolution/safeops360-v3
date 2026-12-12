@@ -9,6 +9,8 @@
 // ⚠ This is the SHOP-FLOOR Kaizen, not the Safety Culture Index's Kaizen Wall
 // (/api/sci/kaizen). Two different products that share a Japanese word.
 
+import { parseApiDate, APP_TIME_ZONE } from "@/lib/utils";
+
 export type KaizenStatus =
   | "DRAFT"
   | "SUBMITTED"
@@ -293,16 +295,16 @@ export function fmtMoney(value: number | null | undefined, currency = "INR"): st
 
 export function fmtDate(value: string | null | undefined): string {
   if (!value) return "—";
-  const d = new Date(value);
+  const d = parseApiDate(value);
   return Number.isNaN(d.getTime())
     ? "—"
-    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE });
 }
 
 /** "in 4 days" / "6 days overdue" — for due dates people have to act on. */
 export function fmtDue(value: string | null | undefined): string {
   if (!value) return "No due date";
-  const d = new Date(value);
+  const d = parseApiDate(value);
   if (Number.isNaN(d.getTime())) return "No due date";
   const days = Math.round((d.getTime() - Date.now()) / 86_400_000);
   if (days === 0) return "Due today";

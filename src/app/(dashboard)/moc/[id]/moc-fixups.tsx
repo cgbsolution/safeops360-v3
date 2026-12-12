@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { errorText } from "@/lib/client-errors";
+import { formatDate } from "@/lib/utils";
 
 export const MOC_REVIEWER_ROLES = [
   { code: "HSE_MANAGER", label: "HSE Manager" },
@@ -209,7 +210,7 @@ export function TrainingLink({
         <SelectItem value="" disabled>{certs.length ? "Choose a certificate" : "No ACTIVE certificates found at this plant"}</SelectItem>
         {certs.map((c) => (
           <SelectItem key={c.id} value={c.id}>
-            {c.holder} — {c.program}{c.validTo ? ` (valid to ${new Date(c.validTo).toLocaleDateString("en-GB")})` : ""}
+            {c.holder} — {c.program}{c.validTo ? ` (valid to ${formatDate(c.validTo)})` : ""}
           </SelectItem>
         ))}
       </Select>

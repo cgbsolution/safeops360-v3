@@ -29,7 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { UserPicker } from "@/components/ui/user-picker";
 import { useToast } from "@/components/ui/toast";
 import { AlertCircle, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime, parseApiDate } from "@/lib/utils";
 import { readApiError } from "@/lib/client-errors";
 
 const TYPES = [
@@ -166,7 +166,7 @@ export function ClassificationPanel({
     if (!isReportable || !initial.occurredAt) return null;
     const hrs = DEADLINE_HOURS_BY_TYPE[type];
     if (hrs == null) return null;
-    const occ = new Date(initial.occurredAt).getTime();
+    const occ = parseApiDate(initial.occurredAt).getTime();
     const deadline = new Date(occ + hrs * 3_600_000);
     const now = Date.now();
     const remainingHours = Math.floor((deadline.getTime() - now) / 3_600_000);
@@ -355,7 +355,7 @@ export function ClassificationPanel({
                     <Clock size={14} className="mt-0.5 flex-shrink-0" />
                     <div>
                       <div className="font-medium">
-                        Statutory deadline: {deadlinePreview.deadline.toLocaleString()}
+                        Statutory deadline: {formatDateTime(deadlinePreview.deadline)}
                       </div>
                       <div className="text-xs mt-0.5">
                         {deadlinePreview.overdue

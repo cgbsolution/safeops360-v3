@@ -28,7 +28,7 @@ import {
   XCircle,
   Edit3
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 
 import { AgentConfigForm } from "./agent-config-form";
 import { CalibrationButton } from "./calibration-button";
@@ -349,7 +349,7 @@ function PromptList({ prompts }: { prompts: PromptRow[] }) {
                 </Badge>
               )}
               <span className="text-xs text-slate-500 ml-auto">
-                {new Date(p.createdAt).toLocaleDateString()}
+                {formatDate(p.createdAt)}
               </span>
             </div>
             <p className="text-xs text-slate-600 mt-1">{p.promptDescription}</p>
@@ -409,7 +409,7 @@ function InvocationsTable({ items }: { items: InvocationRow[] }) {
             <TableRow key={row.id} className="border-t border-slate-100 hover:bg-slate-50">
               <TableCell className="px-3 py-2 font-mono text-[11px]">{row.invocationNumber}</TableCell>
               <TableCell className="px-3 py-2 text-slate-500">
-                {new Date(row.invokedAt).toLocaleString()}
+                {formatDateTime(row.invokedAt)}
               </TableCell>
               <TableCell className="px-3 py-2">
                 <span className="text-slate-500">{row.sourceModule}</span>

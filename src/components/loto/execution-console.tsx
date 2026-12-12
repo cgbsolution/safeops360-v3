@@ -39,7 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Can } from "@/components/auth/can";
 import { readApiError } from "@/lib/client-errors";
-import { cn } from "@/lib/utils";
+import { cn, parseApiDate, APP_TIME_ZONE, formatDateTime } from "@/lib/utils";
 import {
   ENERGY_TYPE_CHIP,
   ENERGY_TYPE_LABEL,
@@ -257,9 +257,9 @@ export function ExecutionConsole({
               <div className="flex items-center gap-2 text-sm text-emerald-700">
                 <CheckCircle2 size={16} /> Your lock is confirmed on
                 {me.lockAppliedAt &&
-                  ` (${new Date(me.lockAppliedAt).toLocaleTimeString("en-IN", {
+                  ` (${parseApiDate(me.lockAppliedAt).toLocaleTimeString("en-IN", {
                     hour: "2-digit",
-                    minute: "2-digit"
+                    minute: "2-digit", timeZone: APP_TIME_ZONE
                   })})`}
                 {me.lockTagNumber && ` · tag ${me.lockTagNumber}`}
               </div>
@@ -544,7 +544,7 @@ export function ExecutionConsole({
               <>
                 Closed by {execution.closedByName ?? "—"}
                 {execution.closedAt &&
-                  ` on ${new Date(execution.closedAt).toLocaleString("en-IN")}`}
+                  ` on ${formatDateTime(execution.closedAt)}`}
                 .
                 {execution.closureNotes && (
                   <p className="mt-1 whitespace-pre-line">{execution.closureNotes}</p>
@@ -553,7 +553,7 @@ export function ExecutionConsole({
             ) : (
               <>
                 {execution.abortedAt &&
-                  `Aborted on ${new Date(execution.abortedAt).toLocaleString("en-IN")}. `}
+                  `Aborted on ${formatDateTime(execution.abortedAt)}. `}
                 <span className="font-medium">Reason:</span> {execution.abortReason}
               </>
             )}
@@ -674,11 +674,11 @@ function VerificationStepRow({
           {done && record && (
             <div className="mt-1 text-xs text-emerald-700">
               {record.completedByName ?? "—"} ·{" "}
-              {new Date(record.completedAt).toLocaleString("en-IN", {
+              {parseApiDate(record.completedAt).toLocaleString("en-IN", {
                 day: "2-digit",
                 month: "short",
                 hour: "2-digit",
-                minute: "2-digit"
+                minute: "2-digit", timeZone: APP_TIME_ZONE
               })}
             </div>
           )}

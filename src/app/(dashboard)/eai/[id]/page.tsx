@@ -7,6 +7,7 @@ import { Plus, ChevronLeft } from "lucide-react";
 import { Can } from "@/components/auth/can";
 import { StudyActions } from "./study-actions";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -131,13 +132,13 @@ export default async function EaiStudyDetailPage(
             <KV label="Description" value={study.description ?? "—"} />
             <KV
               label="Initiated"
-              value={new Date(study.initiatedAt).toLocaleDateString()}
+              value={formatDate(study.initiatedAt)}
             />
             <KV
               label="Target Completion"
               value={
                 study.targetCompletionDate
-                  ? new Date(study.targetCompletionDate).toLocaleDateString()
+                  ? formatDate(study.targetCompletionDate)
                   : "—"
               }
             />
@@ -146,7 +147,7 @@ export default async function EaiStudyDetailPage(
               label="Effective From"
               value={
                 study.effectiveFrom
-                  ? new Date(study.effectiveFrom).toLocaleDateString()
+                  ? formatDate(study.effectiveFrom)
                   : "—"
               }
             />
@@ -154,7 +155,7 @@ export default async function EaiStudyDetailPage(
               label="Next Review"
               value={
                 study.nextScheduledReviewDate
-                  ? new Date(study.nextScheduledReviewDate).toLocaleDateString()
+                  ? formatDate(study.nextScheduledReviewDate)
                   : "—"
               }
             />
