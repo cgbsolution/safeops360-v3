@@ -105,11 +105,15 @@ export type JslRecord = {
   contractorAgency?: string | null;
   /** The "All applicable blocks completed" tick under the back side (paper). */
   allBlocksCompleted?: boolean | null;
+  /** Paper only: the "Date:-" written at the top right of the paper (YYYY-MM-DD). */
+  docDate?: string | null;
 };
 
 // blocking: stays an error even on a paper permit signed past the issuer (whose
 // other form issues are only shown as warnings).
-export type Issue = { section: string; message: string; severity: "error" | "warning"; blocking?: boolean };
+export type Issue = { section: string; message: string; severity: "error" | "warning"; blocking?: boolean;
+  /** HEADER_DATE: answered by the "I checked the dates against the paper" tick. */
+  code?: string };
 export type GasVerdict = { ok: boolean; problems: string[] };
 export type CheckResult = {
   issues: Issue[]; applicableBlocks: string[]; gasTestApplies: boolean; gasRows: GasVerdict[];
@@ -424,6 +428,24 @@ export function paperDatesIssue(validFrom: string, sig: SigLike): Issue | null {
   return null;
 }
 
+/** Same rule as jsl_cwp.header_date_issue on the server: the Date at the top of the paper and the
+ *  permit's start are the same day (a night shift may start the next one). Apart, one of them was
+ *  misread (paper 12546: 14/12 read as 04/12 everywhere but the header), so it is not recorded until
+ *  the date is corrected or the person ticks that they checked the dates (`checked`). */
+export function headerDateIssue(validFrom: string, docDate: string | null | undefined, checked: boolean): Issue | null {
+  const start = (validFrom || "").slice(0, 10);
+  const doc = (docDate || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(doc)) return null;
+  if (Math.abs(Date.parse(start) - Date.parse(doc)) <= 86_400_000) return null;
+  const dmy = (d: string) => d.split("-").reverse().join("/");
+  if (checked) {
+    return { section: "workDescription", severity: "warning", code: "HEADER_DATE",
+      message: `The Date at the top of the paper is ${dmy(doc)} but the permit starts on ${dmy(start)}; recorded as checked against the paper.` };
+  }
+  return { section: "workDescription", severity: "error", blocking: true, code: "HEADER_DATE",
+    message: `The Date at the top of the paper is ${dmy(doc)} but the permit starts on ${dmy(start)}. One of them was read wrongly: correct it from the paper, or tick that you have checked the dates against the paper.` };
+}
+
 /** Same rule as jsl_cwp.paper_stage on the server (which decides; this only previews). A paper
  *  permit is run on paper and never goes through the approval steps in the tool: it starts
  *  Active (issued on paper). CLOSED = the closure is already signed or dated on the paper: it
@@ -436,7 +458,7 @@ export function emptyRecord(): JslRecord {
   return {
     workTypes: [], otherWorkType: null, unit: null, shift: null, safetyChecks: {},
     loto: { sheetAttached: null, rows: [] }, gasLog: [], persons: [], backSide: {}, otherPrecautions: null,
-    department: null, contractorAgency: null, allBlocksCompleted: null,
+    department: null, contractorAgency: null, allBlocksCompleted: null, docDate: null,
   };
 }
 

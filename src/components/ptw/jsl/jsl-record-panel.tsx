@@ -124,7 +124,8 @@ export function JslRecordPanel({ permitId, status, view, canAddGasTest }: {
           {view.lateSubmitted && <Badge className="border-amber-300 bg-amber-50 text-[10px] text-amber-800">Late submitted</Badge>}
         </CardTitle>
         <CardDescription className="text-xs">
-          {def.header.organisation}{def.units.length > 0 ? ` · Unit ${r.unit ?? "—"}` : ""} · Shift {shiftLabel(def, r.shift)}
+          {def.header.organisation}{r.docDate ? ` · Dated ${r.docDate.split("-").reverse().join("/")} on the paper` : ""}
+          {def.units.length > 0 ? ` · Unit ${r.unit ?? "—"}` : ""} · Shift {shiftLabel(def, r.shift)}
           {def.hasDepartment ? ` · Department ${r.department ?? "—"}` : ""}
           {def.hasContractor ? ` · Contractor / agency ${r.contractorAgency ?? "none"}` : ""}
           {view.digitisedBy ? ` · digitised by ${view.digitisedBy}` : ""}

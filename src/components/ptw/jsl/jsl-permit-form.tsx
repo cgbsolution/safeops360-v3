@@ -65,6 +65,7 @@ import {
   type ReviewPerson,
   type ScanReview,
   type SignatoryKey,
+  headerDateIssue,
   writtenName,
 } from "@/lib/ptw/jsl-cwp";
 
@@ -86,6 +87,8 @@ export type JslDraft = {
   // paper
   receiverId: string | null;
   paperSerialNo: string;
+  /** Ticked: the dates were checked against the paper although the header Date differs. */
+  datesChecked: boolean;
   signatures: Record<string, PaperSignature>;
   closureItems: Record<string, BackAnswer | null>;
   handover: HandoverRow[];
@@ -171,9 +174,13 @@ export function JslPermitForm({
             </div>}
           </div>
           {mode === "paper" && (
-            <div className="max-w-xs">
+            <div className="grid max-w-xl gap-3 sm:grid-cols-2">
               <Flagged f={flag("serialNo")} label="PTW serial no. on the paper">
                 <Input value={draft.paperSerialNo} maxLength={60} onChange={(e) => set("serialNo", { paperSerialNo: e.target.value })} />
+              </Flagged>
+              {/* The "Date:-" at the top right: checked against the From date (paper 12546). */}
+              <Flagged f={flag("docDate")} label="Date at the top of the paper">
+                <Input type="date" value={rec.docDate ?? ""} onChange={(e) => setRec("docDate", { docDate: e.target.value || null })} />
               </Flagged>
             </div>
           )}
@@ -225,6 +232,16 @@ export function JslPermitForm({
             A permit runs for at most {def.maxHours} hrs{hours !== null && hours > 0 ? `; this one is ${hours.toFixed(1)} hrs` : ""}.
             Times are plant local time.
           </div>
+          {mode === "paper" && headerDateIssue(draft.validFrom, rec.docDate, false) && (
+            <Label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-normal text-amber-900 sm:col-span-2">
+              <Checkbox className="mt-0.5" checked={draft.datesChecked}
+                onChange={(e) => set("datesChecked", { datesChecked: e.target.checked })} />
+              <span>
+                The Date at the top of the paper and the From date are different days. I have checked the From, To and
+                top Date against the paper, and they are as written.
+              </span>
+            </Label>
+          )}
           <Flagged f={flag("shift")} label="Shift">
             <RadioGroup value={rec.shift ?? ""} onValueChange={(v) => setRec("shift", { shift: v })} className="flex h-10 items-center gap-4" aria-label="Shift">
               {def.shifts.map((s) => (

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   CHECKLIST_SIGNATURE_KEYS, CLOSURE_ITEMS_FALLBACK, applicableBlocks, closedPaperNotice, closureMissing, closureOnPaper, gasApplies, hoursBetween,
   issuesBySection, num, paperStage, plantTimeText, safetyChecksHint, sameSerial, shiftLabel, toLocalInput,
+  headerDateIssue,
 } from "./jsl-cwp";
 
 const sig = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, { signed: true }]));
@@ -155,4 +156,18 @@ test("safetyChecksHint names only the lines the paper lets be No", () => {
 test("checklist verified-by boxes match the final form's four signatories", () => {
   assert.deepEqual(CHECKLIST_SIGNATURE_KEYS.map((s) => s.key),
     ["checklistReceiver", "checklistIssuer", "checklistAreaIncharge", "checklistGasTester"]);
+});
+
+test("header date: the Date at the top of the paper on another day than From blocks until checked (paper 12546)", () => {
+  const issue = headerDateIssue("2026-12-04T09:00", "2026-12-14", false);
+  assert.equal(issue?.blocking, true);
+  assert.equal(issue?.code, "HEADER_DATE");
+  assert.match(issue?.message ?? "", /14\/12\/2026 but the permit starts on 04\/12\/2026/);
+  const checked = headerDateIssue("2026-12-04T09:00", "2026-12-14", true);
+  assert.equal(checked?.severity, "warning");
+  assert.equal(checked?.blocking, undefined);
+  assert.equal(headerDateIssue("2026-12-14T09:00", "2026-12-14", false), null);
+  assert.equal(headerDateIssue("2026-12-15T00:30", "2026-12-14", false), null); // a night shift starts the next day
+  assert.equal(headerDateIssue("2026-12-04T09:00", null, false), null);
+  assert.equal(headerDateIssue("", "2026-12-14", false), null);
 });

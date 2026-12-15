@@ -35,6 +35,7 @@ import {
   closedPaperNotice,
   emptyRecord,
   paperDatesIssue,
+  headerDateIssue,
   paperStage,
   toLocalInput,
   writtenName,
@@ -66,7 +67,7 @@ function blankDraft(): JslDraft {
     record: emptyRecord(), validFrom: toLocalInput(from), validTo: toLocalInput(to), location: "", workDescription: "",
     areaId: null, departmentId: null, contractorCompanyId: null,
     issuerId: null, areaInchargeId: null, declarationAccepted: false, signature: null,
-    receiverId: null, paperSerialNo: "", signatures: {}, closureItems: {}, handover: [],
+    receiverId: null, paperSerialNo: "", datesChecked: false, signatures: {}, closureItems: {}, handover: [],
   };
 }
 
@@ -93,7 +94,7 @@ function paperBody(d: JslDraft) {
     departmentId: d.departmentId, contractorCompanyId: d.contractorCompanyId,
     receiverId: d.receiverId, issuerId: d.issuerId, areaInchargeId: d.areaInchargeId,
     paperSerialNo: d.paperSerialNo || null, signatures: d.signatures,
-    closure: { items: d.closureItems }, handover: d.handover,
+    closure: { items: d.closureItems }, handover: d.handover, datesChecked: d.datesChecked,
   };
 }
 
@@ -529,6 +530,9 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   // Dates that cannot both be right (closed before it starts): a misread digit on the paper.
   const datesIssue = paperDatesIssue(draft.validFrom, draft.signatures);
   if (datesIssue) issues.unshift(datesIssue);
+  // The Date at the top of the paper on another day than From: one of them misread (paper 12546).
+  const headerIssue = headerDateIssue(draft.validFrom, draft.record.docDate, draft.datesChecked);
+  if (headerIssue) issues.unshift(headerIssue);
   // No area: the paper is filed under "Location not specified" on the Control Center map.
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "No area picked: the permit is filed under Location not specified. Pick an area if you know it.", severity: "warning" });
   // The serial no. is what stops the same paper being registered twice (the server refuses a blank one too).
