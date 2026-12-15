@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { WorkflowTracker } from "@/components/workflow/workflow-tracker";
-import { ActionRecordPanel } from "@/components/workflow/action-record";
 import { PARTY_INCLUDE, toParty } from "@/lib/workflow/party";
 import { markRecordTasksRead } from "@/lib/workflow/read-state";
 import { ApprovalPanel } from "@/components/workflow/approval-panel";
@@ -37,7 +36,6 @@ import {
 } from "@/components/ptw/audit-trail-panel";
 import { PrintButton } from "@/components/ui/print-button";
 import { HiraSuggestionsPanel } from "@/components/hira/hira-suggestions-panel";
-import { AgentAssistantCard } from "@/components/agents/agent-assistant-card";
 import { PanelBoundary } from "@/components/ui/panel-boundary";
 import { getPtwActivationGate } from "@/lib/ptw/activation-gate";
 import { formatDateTime, statusColor, humanize } from "@/lib/utils";
@@ -285,20 +283,6 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
           />
         </PanelBoundary>
       </div>
-      <div className="mb-4">
-        <PanelBoundary label="Permit risk review">
-          <AgentAssistantCard
-            agentCode="PERMIT_RISK_REVIEWER"
-            sourceModule="PTW"
-            sourceRecordId={p.id}
-            permission="AGENT.PERMIT_REVIEW_INVOKE"
-            title="Permit Risk Reviewer"
-            description="Review this permit for SIMOPS conflicts with concurrent permits, crew training currency, past incidents on similar work and recent findings in the area."
-            runningLabel="Checking concurrent permits, crew competency and history…"
-          />
-        </PanelBoundary>
-      </div>
-
       {paper && (
         <div className="mb-4">
           <PaperProgressCard
@@ -380,28 +364,8 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
               />
             </PanelBoundary>
           )}
-          {/* The narrative each actor wrote when completing their step —
-              acceptance, hand-back, verification, rework reasons. Was only
-              reachable by expanding the Audit Trail. */}
-          {instance && (
-            <ActionRecordPanel
-              /* The open rejection is already quoted in full by the Resubmit panel;
-                  don't print the same rework comment twice. Excluded by id, so an
-                  earlier round's rejection still shows. */
-              excludeIds={showResubmit && lastRejection ? [lastRejection.id] : []}
-              history={instance.history.map((h) => ({
-                id: h.id,
-                stepId: h.stepId,
-                stepName: h.stepName,
-                action: h.action,
-                performedAt: h.performedAt,
-                comments: h.comments,
-                attachments: h.attachments,
-                performedBy: toParty(h.performedBy)
-              }))}
-              steps={instance.definition.steps.map((s) => ({ id: s.id, stepType: s.stepType }))}
-            />
-          )}
+          {/* No "Corrective Action & Remarks" list on a permit (user, 2026-12-15): each
+              step's remark stays in the Audit Trail below. */}
 
           {/* Closed-loop lifecycle actions: cancel / archive / report */}
           <PtwLifecycleActions
