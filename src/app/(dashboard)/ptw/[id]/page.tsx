@@ -43,6 +43,7 @@ import { CheckCircle2, XCircle, Clock, FileText, Hammer, AlertTriangle, PlayCirc
 import { TaskHandoverPanel } from "@/components/workflow/task-handover-panel";
 import { backendFetch } from "@/lib/backend/fetch";
 import { JslRecordPanel } from "@/components/ptw/jsl/jsl-record-panel";
+import { buildPermitAuditTrail } from "@/lib/ptw/audit-trail";
 import { PaperClosurePanel } from "@/components/ptw/jsl/paper-closure-panel";
 import { PaperProgressCard } from "@/components/ptw/jsl/paper-progress-card";
 import type { PermitFormView } from "@/lib/ptw/jsl-cwp";
@@ -226,6 +227,98 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
           "This permit expired before the receiver acknowledged it. No work was carried out under it, and no work-completion closure occurred."
       }
     : null;
+
+  // Audit Trail: the acts on this permit, by whom and when. A paper permit's workflow chain is
+  // filled in by the system when it is digitised or closed; the builder shows those acts instead.
+  const actorIds = [p.workCompletedById, p.siteVerifiedById, p.closedById, (p as any).cancelledById as string | null]
+    .filter((id): id is string => !!id);
+  const actorNames = new Map(
+    actorIds.length
+      ? (await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }))
+          .map((u) => [u.id, u.name] as const)
+      : []
+  );
+  const nameOf = (id: string | null | undefined) => (id ? actorNames.get(id) ?? null : null);
+  const stepTypeOf = new Map((instance?.definition.steps ?? []).map((s) => [s.id, s.stepType] as const));
+  const auditEvents = buildPermitAuditTrail({
+    permit: {
+      createdAt: p.createdAt,
+      originatorName: p.originator?.name ?? null,
+      workCompletedAt: p.workCompletedAt,
+      workCompletedByName: nameOf(p.workCompletedById),
+      outcome: (p as any).outcome ?? null,
+      siteVerifiedAt: p.siteVerifiedAt,
+      siteVerifiedByName: nameOf(p.siteVerifiedById),
+      closedAt: p.closedAt,
+      closedByName: nameOf(p.closedById),
+      closingRemark: p.closingRemark,
+      closureType,
+      cancelledAt: (p as any).cancelledAt ?? null,
+      cancelledByName: nameOf((p as any).cancelledById),
+      cancellationReason: (p as any).cancellationReason ?? null,
+      expiredAt: p.expiredAt,
+    },
+    paper: paper
+      ? {
+          serialNo: paper.paperSerialNo,
+          digitisedBy: paper.digitisedBy,
+          digitisedAt: paper.createdAt,
+          lateSubmitted: paper.lateSubmitted ?? null,
+          closedFromPaper: paper.closedFromPaper ?? null,
+        }
+      : null,
+    workflow: (instance?.history ?? []).map((h) => ({
+      id: h.id,
+      action: h.action,
+      stepName: h.stepName,
+      stepType: h.stepId ? stepTypeOf.get(h.stepId) ?? null : null,
+      performedAt: h.performedAt,
+      comments: h.comments,
+      by: h.performedBy?.name ?? null,
+      fromStatus: h.fromStatus,
+      toStatus: h.toStatus,
+    })),
+    approvals: p.approvalsLog.map((a) => ({
+      id: a.id,
+      step: a.step,
+      decision: a.decision,
+      comments: a.comments,
+      conditions: a.conditions,
+      decidedAt: a.decidedAt,
+      by: a.approver?.name ?? null,
+    })),
+    suspensions: p.suspensions.map((s) => ({
+      id: s.id,
+      reason: s.reason,
+      reasonDetail: s.reasonDetail,
+      suspendedAt: s.suspendedAt,
+      resumedAt: s.resumedAt,
+      resumptionConditions: s.resumptionConditions,
+      reFlraRequired: s.reFlraRequired,
+      suspendedBy: s.suspendedBy?.name ?? null,
+      resumedBy: s.resumedBy?.name ?? null,
+    })),
+    extensions: p.extensions.map((e) => ({
+      id: e.id,
+      newValidTo: e.newValidTo,
+      reason: e.reason,
+      status: e.status,
+      approverComments: e.approverComments,
+      requestedAt: e.requestedAt,
+      approvedAt: e.approvedAt,
+      requestedBy: e.requestedBy?.name ?? null,
+      approvedBy: e.approvedBy?.name ?? null,
+    })),
+    gasReadings: p.gasTestReadings.map((g) => ({
+      id: g.id,
+      recordedAt: g.recordedAt,
+      isExceedance: g.isExceedance,
+      isPreEntry: g.isPreEntry,
+      instrumentSerial: g.instrumentSerial,
+      readings: g.readings,
+      recordedBy: g.recordedBy?.name ?? null,
+    })),
+  });
 
   return (
     <div>
@@ -501,58 +594,10 @@ export default async function PermitDetailPage(props: { params: Promise<{ id: st
             />
           </PanelBoundary>
 
-          {/* Audit trail — unified timeline of approvals/suspensions/extensions/gas readings */}
+          {/* Audit trail: one row per act on the permit, who did it and when (lib/ptw/audit-trail). */}
           <AuditTrailPanel
-            approvals={p.approvalsLog.map((a) => ({
-              id: a.id,
-              step: a.step,
-              decision: a.decision,
-              comments: a.comments,
-              conditions: a.conditions,
-              decidedAt: a.decidedAt,
-              approver: a.approver
-                ? { name: a.approver.name, designation: a.approver.designation }
-                : null
-            }))}
-            suspensions={p.suspensions.map((s) => ({
-              id: s.id,
-              reason: s.reason,
-              reasonDetail: s.reasonDetail,
-              suspendedAt: s.suspendedAt,
-              resumedAt: s.resumedAt,
-              resumptionConditions: s.resumptionConditions,
-              reFlraRequired: s.reFlraRequired,
-              suspendedBy: s.suspendedBy ? { name: s.suspendedBy.name } : null,
-              resumedBy: s.resumedBy ? { name: s.resumedBy.name } : null
-            }))}
-            extensions={p.extensions.map((e) => ({
-              id: e.id,
-              newValidTo: e.newValidTo,
-              reason: e.reason,
-              status: e.status,
-              approverComments: e.approverComments,
-              requestedAt: e.requestedAt,
-              approvedAt: e.approvedAt,
-              requestedBy: e.requestedBy ? { name: e.requestedBy.name } : null,
-              approvedBy: e.approvedBy ? { name: e.approvedBy.name } : null
-            }))}
-            gasReadings={p.gasTestReadings.map((g) => ({
-              id: g.id,
-              recordedAt: g.recordedAt,
-              isExceedance: g.isExceedance,
-              isPreEntry: g.isPreEntry,
-              instrumentSerial: g.instrumentSerial,
-              readings: g.readings,
-              recordedBy: g.recordedBy ? { name: g.recordedBy.name } : null
-            }))}
-            workflowHistory={(instance?.history ?? []).map((h) => ({
-              id: h.id,
-              action: h.action,
-              stepName: h.stepName,
-              performedAt: h.performedAt,
-              comments: h.comments,
-              performedBy: h.performedBy ? { name: h.performedBy.name } : null
-            }))}
+            events={auditEvents}
+            note={paper ? "Signed on paper: the signatures and their times are on the permit form." : null}
           />
 
           {/* Field evidence timeline — GPS + photo + signature per action */}
