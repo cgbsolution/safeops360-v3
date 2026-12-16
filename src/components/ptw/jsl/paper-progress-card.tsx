@@ -17,7 +17,8 @@ export function PaperProgressCard({
   paperSerialNo: string | null;
   digitisedBy: string | null;
   digitisedAt: string | null;
-  closedFromPaper: { byName: string; at: string } | null | undefined;
+  /** `notes`: what the closed paper was missing when it was closed anyway (2026-12-16). */
+  closedFromPaper: { byName: string; at: string; notes?: string[] } | null | undefined;
   closedAt: string | null;
   outcome: string | null;
   cancelledAt: string | null;
@@ -58,7 +59,7 @@ export function PaperProgressCard({
             ? [lateSubmitted ? "Late submitted: closed on the paper before it was scanned"
                 : closedFromPaper ? `by ${closedFromPaper.byName}` : "Already closed on the paper when it was digitised",
                plantTimeText(closedFromPaper?.at ?? closedAt), outcomeText].filter(Boolean).join(" · ")
-            : "Scan the closed paper permit when the closure is signed. It closes only when every signature and tick is there.",
+            : "Scan the closed paper permit when the closure is signed. Anything missing on the paper is an alert and is recorded with the closure.",
           state: closed ? "done" : "todo",
         },
   ];
@@ -90,6 +91,12 @@ export function PaperProgressCard({
             </li>
           ))}
         </ol>
+        {closedFromPaper?.notes && closedFromPaper.notes.length > 0 && (
+          <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <div className="font-medium">Noted when it was closed from the paper</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{closedFromPaper.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

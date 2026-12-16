@@ -10,6 +10,9 @@
 //     paper on the permit page. A paper whose closure is already signed or dated is
 //     recorded directly as closed, tagged Late submitted (client, 2026-12-11).
 //     The people's names are taken as written: no user account is needed (2026-12-12).
+//     Nothing on the form stops a paper permit (client, 2026-12-16): once the scan is
+//     read and checked, a pop-up lists every alert and what is still to fill in; it is
+//     closed and the permit created all the same. The server notes the gaps on the permit.
 //     What the scan read is sent with what was submitted, for the OCR Accuracy tab.
 //     The photos are attached as the original.
 // Without the AI reading service the paper can still be typed in by hand.
@@ -104,10 +107,12 @@ function paperBody(d: JslDraft) {
 function useJslCheck(draft: JslDraft | null, stage: string | null, plantId: string) {
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(true);
+  // Counts finished checks (answered or not), so the page can wait for the first one after a scan.
+  const [settled, setSettled] = useState(0);
   const seq = useRef(0);
   useEffect(() => {
+    const n = ++seq.current; // also when the draft is dropped: a check still under way is ignored
     if (!draft) return;
-    const n = ++seq.current;
     setChecking(true);
     const t = setTimeout(async () => {
       try {
@@ -124,12 +129,15 @@ function useJslCheck(draft: JslDraft | null, stage: string | null, plantId: stri
       } catch {
         /* the next change re-checks; submit is checked by the server anyway */
       } finally {
-        if (n === seq.current) setChecking(false);
+        if (n === seq.current) {
+          setChecking(false);
+          setSettled((x) => x + 1);
+        }
       }
     }, 450);
     return () => clearTimeout(t);
   }, [draft, stage, plantId]);
-  return { check, checking };
+  return { check, checking, settled };
 }
 
 /** Issues the form can't know about: people and the declaration (digital mode). */
@@ -274,8 +282,10 @@ function DigitalPermit({ def, ready, plant, areas, departments, contractors, cur
   );
 }
 
-function SubmitBar({ def, issues, checking, verified, error, children }: {
+function SubmitBar({ def, issues, checking, verified, error, children, alerts }: {
   def: JslDefinition; issues: Issue[]; checking: boolean; verified: boolean; error: string | null; children: React.ReactNode;
+  /** The alerts pop-up, opened by the page (paper: after the scan). */
+  alerts?: { open: boolean; onOpenChange: (open: boolean) => void; issuesTitle?: string; note?: React.ReactNode };
 }) {
   return (
     <div className="sticky bottom-0 z-10 space-y-2 border-t border-slate-200 bg-white/95 py-3 backdrop-blur">
@@ -284,7 +294,7 @@ function SubmitBar({ def, issues, checking, verified, error, children }: {
           <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span className="whitespace-pre-wrap">{error}</span>
         </div>
       )}
-      <FormAlerts def={def} issues={issues} check={{ checking, verified }}>{children}</FormAlerts>
+      <FormAlerts def={def} issues={issues} check={{ checking, verified }} {...alerts}>{children}</FormAlerts>
     </div>
   );
 }
@@ -304,7 +314,16 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; failed: string[] } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const { check, checking } = useJslCheck(draft, draft ? paperStage(draft.signatures) : null, plant.id);
+  const { check, checking, settled } = useJslCheck(draft, draft ? paperStage(draft.signatures) : null, plant.id);
+  // The alerts pop-up opens by itself once a scan has been read and its first check is back.
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const alertAfter = useRef<number | null>(null);
+  useEffect(() => {
+    if (alertAfter.current !== null && settled > alertAfter.current) {
+      alertAfter.current = null;
+      setAlertsOpen(true);
+    }
+  }, [settled]);
 
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
@@ -373,6 +392,7 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
       setReview(j);
       setDraft(draftFromReview(j));
       setStage("review");
+      alertAfter.current = settled;
     } catch (e: any) {
       setPickError(e?.message ?? "The permit could not be read");
       setStage("pick");
@@ -389,6 +409,8 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
     setReview(null);
     setDraft(null);
     setError(null);
+    setAlertsOpen(false);
+    alertAfter.current = null;
     setStage("pick");
   }
 
@@ -518,15 +540,14 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   const unnamed = DECLARATION_KEYS.filter((k) => !writtenName(draft.signatures, k.key)
     && !(k.key === "receiver" ? draft.receiverId : k.key === "issuer" ? draft.issuerId : draft.areaInchargeId));
   const linked = [draft.receiverId, draft.issuerId, draft.areaInchargeId].filter(Boolean);
-  const serverIssues = check?.issues ?? [];
-  // Nothing is approved in the tool for a paper permit, so a gap on the form is a warning
-  // (what the paper says is recorded as it is); only a blocking issue stops it.
-  const issues: Issue[] = serverIssues.map((i) => (i.blocking ? i : { ...i, severity: "warning" as const }));
+  // Nothing is approved in the tool for a paper permit and nothing stops it (client, 2026-12-16):
+  // every point below is an alert, and what the paper says is recorded as it is.
+  const issues: Issue[] = [...(check?.issues ?? [])];
   // Closure already signed or dated on the paper: submitted late, so it is recorded directly as
   // Closed (never opened) and tagged Late submitted. A notice, not an error; live from the boxes.
   const closedNotice = closedPaperNotice(draft.signatures);
   if (unnamed.length) issues.unshift({ section: "declaration", message: `Enter the name of the ${unnamed.map((k) => k.label).join(" and the ")} as written on the paper.`, severity: "error" });
-  if (new Set(linked).size < linked.length) issues.unshift({ section: "declaration", message: "Receiver, Issuer and Area In-charge must be three different people: two of them are linked to the same user account.", severity: "error" });
+  if (new Set(linked).size < linked.length) issues.unshift({ section: "declaration", message: "Receiver, Issuer and Area In-charge should be three different people: two of them are linked to the same user account. If it is kept, the second is recorded by the name written only.", severity: "error" });
   // Dates that cannot both be right (closed before it starts): a misread digit on the paper.
   const datesIssue = paperDatesIssue(draft.validFrom, draft.signatures);
   if (datesIssue) issues.unshift(datesIssue);
@@ -536,8 +557,8 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
   // No area: the paper is filed under "Location not specified" on the Control Center map.
   if (!draft.areaId) issues.unshift({ section: "workDescription", message: "No area picked: the permit is filed under Location not specified. Pick an area if you know it.", severity: "warning" });
   // The serial no. is what stops the same paper being registered twice (the server refuses a blank one too).
-  if (!draft.paperSerialNo.trim()) issues.unshift({ section: "workType", message: "Enter the PTW serial no. printed on the paper. It is how the system stops the same paper permit being registered twice.", severity: "error" });
-  const blocking = issues.some((i) => i.severity === "error");
+  if (!draft.paperSerialNo.trim()) issues.unshift({ section: "workType", message: "Enter the PTW serial no. printed on the paper. Without it the system cannot tell if the same paper permit is registered twice.", severity: "error" });
+  const alerts: Issue[] = issues.map((i) => ({ ...i, severity: "warning" as const, blocking: false }));
 
   return (
     <div className={cn("grid gap-4", picked.length > 0 && "xl:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)]")}>
@@ -557,8 +578,15 @@ function PaperPermit({ def, ready, plant, areas, departments, contractors }: {
           duplicate={check?.duplicate ?? null} onRestart={restart} />
         <JslPermitForm def={def} mode="paper" plantId={plant.id} areas={areas} departments={departments} contractors={contractors} draft={draft}
           onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))} check={check} review={review} />
-        <SubmitBar def={def} issues={issues} checking={checking} verified={check !== null} error={error}>
-          <Button type="button" onClick={create} disabled={!ready || busy || blocking}>
+        <SubmitBar def={def} issues={alerts} checking={checking} verified={check !== null} error={error}
+          alerts={{
+            open: alertsOpen, onOpenChange: setAlertsOpen, issuesTitle: "Pending on the form: check or fill in",
+            note: <>
+              {review?.flagged ? `${review.flagged} item${review.flagged === 1 ? " was" : "s were"} read unclearly and ${review.flagged === 1 ? "is" : "are"} marked on the form: check ${review.flagged === 1 ? "it" : "them"} against the paper. ` : ""}
+              None of these stops the permit. Read them, close this and create the permit; what is not filled in is recorded as it is on the paper.
+            </>,
+          }}>
+          <Button type="button" onClick={create} disabled={!ready || busy}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : closedNotice ? <FileCheck2 size={14} /> : <Send size={14} />}
             {closedNotice ? " Record as closed (late submitted)" : " Create the digital permit"}
           </Button>

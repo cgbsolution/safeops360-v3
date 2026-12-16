@@ -156,7 +156,7 @@ export type PermitFormView =
       applicableBlocks: string[];
       scanWarnings: string[] | null;
       /** A paper permit closed by scanning the closed paper: who closed it, when. */
-      closedFromPaper?: { by: string; byName: string; at: string; paperSerialNo: string | null; edited: string[] } | null;
+      closedFromPaper?: { by: string; byName: string; at: string; paperSerialNo: string | null; edited: string[]; notes?: string[] } | null;
       /** Submitted after it was closed on paper: recorded directly as closed. */
       lateSubmitted?: { by: string; byName: string; at: string } | null;
       /** A paper permit that is still open: it is closed by scanning the closed paper. */
@@ -287,7 +287,7 @@ export function sameSerial(a: string | null | undefined, b: string | null | unde
 }
 
 /** What is still missing on the closed paper. Mirrors jsl_cwp.paper_closure_check on the
- *  server, which decides; this only keeps the button honest while the person checks. */
+ *  server. Alerts only since 2026-12-16: the permit closes all the same, with these noted. */
 export function closureMissing(sigs: Record<string, { signed?: boolean } | undefined>, ticks: Record<string, ClosureTick | undefined>, items: ClosureItemDef[], hasLoto: boolean): string[] {
   const missing: string[] = [];
   for (const s of DECLARATION_KEYS) if (!sigs[s.key]?.signed) missing.push(`Declaration: ${s.label} signature`);

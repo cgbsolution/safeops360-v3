@@ -5,9 +5,11 @@
 // A permit digitised from paper is run on paper: nothing is approved in the tool. When the
 // work is over and the closure on the paper is signed, the closed paper is photographed
 // here (POST /api/ptw/{id}/form/closure-scan reads the front side). The person closing it
-// checks every signature (declaration and closure) and closure tick against the photo; the
-// permit is closed (POST /form/close-from-paper) only when all of them are there and the
-// paper number is this permit's. The photos are kept on the permit as "Closed paper permit".
+// checks every signature (declaration and closure) and closure tick against the photo, and the
+// permit is closed (POST /form/close-from-paper). A signature or tick missing on the paper, or
+// another paper number, is an alert in a pop-up after the read, never a block (client,
+// 2026-12-16); the server keeps what was missing with the closure. The photos are kept on the
+// permit as "Closed paper permit".
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -24,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { uploadPermitPhoto } from "@/components/ptw/evidence-capture";
 import { ACCEPT, JSL_SCAN_LADDER, MAX_FILES, PermitCameraDialog, encodeForScan } from "@/components/ptw/scan-permit-dialog";
 import { readApiError } from "@/lib/client-errors";
+import { AlertsDialog } from "./jsl-alerts";
 import { FACE_BLUR_HEADERS } from "@/lib/privacy/face-blur";
 import {
   CLOSURE_ITEMS_FALLBACK, CLOSURE_SIGNATURE_KEYS, DECLARATION_KEYS, closureMissing, plantTimeText, sameSerial,
@@ -53,7 +56,8 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [closed, setClosed] = useState<{ failed: string[] } | null>(null);
+  const [closed, setClosed] = useState<{ failed: string[]; notes: string[] } | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const urls = useRef<string[]>([]);
@@ -96,11 +100,15 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
       if (!res.ok) throw new Error(await readApiError(res, "The closed paper could not be read"));
       const j = (await res.json()) as ClosureScanResponse;
       if (!j.ok) throw new Error(j.message);
+      const readTicks = Object.fromEntries(closureItems.map((c) => [c.code, j.closureItems[c.code] ?? null]));
       setScan(j);
       setSerial(j.paperSerialNo ?? "");
       setSigs(j.signatures);
-      setTicks(Object.fromEntries(closureItems.map((c) => [c.code, j.closureItems[c.code] ?? null])));
+      setTicks(readTicks);
       setStage("review");
+      // Anything not ticked or not signed on the paper, or a note from the read (another paper
+      // no., a number that could not be read, a corrected date): shown at once.
+      setAlertsOpen(closureMissing(j.signatures, readTicks, closureItems, j.hasLoto).length > 0 || j.warnings.length > 0);
     } catch (e: any) {
       setPickError(e?.message ?? "The closed paper could not be read");
       setStage("pick");
@@ -110,6 +118,7 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
   function restart() {
     setScan(null);
     setError(null);
+    setAlertsOpen(false);
     setStage("pick");
   }
 
@@ -118,7 +127,9 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
     [scan, sigs, ticks, closureItems],
   );
   const serialOk = !serialNo || sameSerial(serial, serialNo);
-  const canClose = !!scan && missing.length === 0 && serialOk && !busy;
+  // Nothing on the paper stops the closure (client, 2026-12-16): the gaps are alerts.
+  const canClose = !!scan && !busy;
+  const alertCount = missing.length + (scan?.warnings.length ?? 0);
   const outcome = ticks.JOB_COMPLETED === "DONE" ? "Completed" : "Partly completed";
 
   // What the person changed from what was read, kept on the permit with the closure.
@@ -153,11 +164,13 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
         setError(await readApiError(res, "The permit could not be closed"));
         return;
       }
+      const j = await res.json().catch(() => ({}));
+      const notes: string[] = Array.isArray(j?.warnings) ? j.warnings : [];
       const failed: string[] = [];
       for (const p of picked) {
         try { await uploadPermitPhoto(permitId, p.file, "CLOSURE_SCAN"); } catch { failed.push(p.file.name); }
       }
-      setClosed({ failed });
+      setClosed({ failed, notes });
       router.refresh();
     } catch {
       setError("Could not reach the server. Check the connection and try again.");
@@ -179,6 +192,14 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
               : "The closed paper is kept with the permit."}
           </CardDescription>
         </CardHeader>
+        {closed.notes.length > 0 && (
+          <CardContent>
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <div className="font-medium">Recorded with the closure</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{closed.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+            </div>
+          </CardContent>
+        )}
       </Card>
     );
   }
@@ -191,7 +212,7 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
           <CardDescription>
             This permit is run on paper, so nothing is approved here. When the work is over and the closure on the paper is
             signed, photograph the front side of the closed paper (or upload a PDF). Every signature and closure tick is
-            checked; the permit is closed only when all of them are there.
+            read; anything missing on the paper is shown as an alert, and you can still close the permit.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -313,10 +334,10 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
           <div className="grid gap-1.5 sm:max-w-xs">
             <Label htmlFor="closure-paper-no">Paper permit no.</Label>
             <Input id="closure-paper-no" value={serial} maxLength={40} onChange={(e) => setSerial(e.target.value)}
-              className={cn(!serialOk && "border-rose-400")} />
+              className={cn(!serialOk && "border-amber-400")} />
             {serialNo && (
-              <p className={cn("text-xs", serialOk ? "text-slate-500" : "text-rose-700")}>
-                {serialOk ? `Matches this permit's paper (no. ${serialNo}).` : `This permit was digitised from paper no. ${serialNo}. Scan that paper, or correct the number if it was misread.`}
+              <p className={cn("text-xs", serialOk ? "text-slate-500" : "text-amber-800")}>
+                {serialOk ? `Matches this permit's paper (no. ${serialNo}).` : serialAlert(serialNo)}
               </p>
             )}
           </div>
@@ -362,11 +383,11 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
 
           {missing.length > 0 ? (
             <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              <div className="flex items-center gap-2 font-medium"><AlertTriangle size={15} /> Not complete on the paper, so the permit stays open</div>
+              <div className="flex items-center gap-2 font-medium"><AlertTriangle size={15} /> Not complete on the paper</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-6 text-xs">
                 {missing.map((m) => <li key={m}>{m}</li>)}
               </ul>
-              <p className="mt-1 text-xs">Get the missing signatures and ticks on the paper, then scan it again.</p>
+              <p className="mt-1 text-xs">You can still close the permit; what is missing is recorded with the closure. Outcome: {outcome}.</p>
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
@@ -380,13 +401,39 @@ export function PaperClosurePanel({ permitId, permitNumber, serialNo, items }: {
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {alertCount > 0 ? (
+              <Button type="button" variant="outline" className="border-amber-300 text-amber-900" aria-haspopup="dialog"
+                onClick={() => setAlertsOpen(true)}>
+                <AlertTriangle size={14} aria-hidden /> {alertCount} alert{alertCount === 1 ? "" : "s"}
+              </Button>
+            ) : <span />}
             <Button type="button" onClick={close} disabled={!canClose}>
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />} Close the permit
             </Button>
           </div>
         </CardContent>
       </Card>
+      <AlertsDialog open={alertsOpen && alertCount > 0} onOpenChange={setAlertsOpen}
+        title={`${alertCount} alert${alertCount === 1 ? "" : "s"} on the closed paper`}
+        description="None of these stops the closure. Read them, close this and close the permit; correct anything that was misread first.">
+        {missing.length > 0 && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <div className="font-medium">Not ticked or not signed on the paper ({missing.length})</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          </div>
+        )}
+        {scan.warnings.length > 0 && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
+            <div className="font-medium">Paper no. and dates</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{scan.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+          </div>
+        )}
+      </AlertsDialog>
     </div>
   );
+}
+
+function serialAlert(serialNo: string): string {
+  return `This permit was digitised from paper no. ${serialNo}. Check that this is that paper, or correct the number if it was misread. It does not stop the closure.`;
 }
