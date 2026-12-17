@@ -3,7 +3,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  activeRows,
   briefParts,
   complianceBand,
   defaultZone,
@@ -92,19 +91,6 @@ test("window position and filter query", () => {
   assert.equal(pctInWindow("2026-11-25T00:00:00Z", "2026-11-23T00:00:00Z", "2026-11-24T00:00:00Z"), 100);
   assert.equal(filterQuery({ plant: "p1", range: "today" }), "?plant=p1");
   assert.equal(filterQuery({ plant: "p1", area: "z", shift: "B", range: "shift" }), "?plant=p1&area=z&shift=B&range=shift");
-});
-
-test("activeRows: the timeline keeps active permits only and drops rows left empty", () => {
-  const bar = (permitId: string, kind: "active" | "overrun" | "scheduled" | "closed", lane = 0) => ({
-    permitId, number: permitId, type: "HOT_WORK", kind, start: "", end: "", validTo: "", holder: null, lane,
-  });
-  const rows = activeRows([
-    { areaId: "a", areaName: "CRD / Office", bars: [bar("00011", "overrun")], hidden: 0, more: [] },
-    { areaId: null, areaName: "Unassigned", bars: [bar("00032", "active"), bar("00013", "overrun", 1)], hidden: 2,
-      more: [bar("00009", "overrun", 2), bar("00031", "active", 3), bar("c", "closed", 2)] },
-    { areaId: "b", areaName: "B", bars: [bar("s", "scheduled")], hidden: 0 },
-  ]);
-  assert.deepEqual(rows.map((r) => [r.areaName, r.bars.map((b) => b.permitId)]), [["Unassigned", ["00032", "00031"]]]);
 });
 
 test("typeInfo never throws on a missing or unknown type (crashed the timeline legend)", () => {

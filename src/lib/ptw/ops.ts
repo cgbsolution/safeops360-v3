@@ -92,18 +92,6 @@ export type OpsBar = {
 /** `more`: the bars that did not fit the shown lanes (lanes after `bars`), drawn when the row is expanded. */
 export type OpsTimelineRow = { areaId: string | null; areaName: string; bars: OpsBar[]; hidden: number; more?: OpsBar[] };
 
-/**
- * The timeline draws active permits only, each in its permit-type colour (user, 2026-12-17):
- * expired-but-open, scheduled and closed permits are left out, and so are rows left empty.
- * The server sends active bars only; filtering here too keeps the page right while an older
- * server (which also sent overrun / scheduled / closed bars) is still deployed.
- */
-export function activeRows(timeline: OpsTimelineRow[]): { areaId: string | null; areaName: string; bars: OpsBar[] }[] {
-  return timeline
-    .map((r) => ({ areaId: r.areaId, areaName: r.areaName, bars: [...r.bars, ...(r.more ?? [])].filter((b) => b.kind === "active") }))
-    .filter((r) => r.bars.length > 0);
-}
-
 export type ControlCenterPayload = {
   generatedAt: string;
   plant: { id: string; name: string | null; location: string | null };
