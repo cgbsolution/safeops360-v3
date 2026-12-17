@@ -89,7 +89,8 @@ export type OpsBar = {
   holder: string | null;
   lane: number;
 };
-export type OpsTimelineRow = { areaId: string | null; areaName: string; bars: OpsBar[]; hidden: number };
+/** `more`: the bars that did not fit the shown lanes (lanes after `bars`), drawn when the row is expanded. */
+export type OpsTimelineRow = { areaId: string | null; areaName: string; bars: OpsBar[]; hidden: number; more?: OpsBar[] };
 
 export type ControlCenterPayload = {
   generatedAt: string;

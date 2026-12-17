@@ -58,6 +58,13 @@ export function Timeline({ data, loading, error, onOpenPermit }: {
   onOpenPermit: (id: string) => void;
 }) {
   const now = useMinute();
+  // Rows the user expanded to see the bars that did not fit (the server's `more`).
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleRow = (key: string) => setExpanded((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
   const start = data ? parseApiDate(data.filters.windowStart) : null;
   const end = data ? parseApiDate(data.filters.windowEnd) : null;
   const nowPct = start && end ? pctInWindow(now, start, end) : null;
@@ -92,15 +99,31 @@ export function Timeline({ data, loading, error, onOpenPermit }: {
             </div>
             <div className="relative">
               {data.timeline.map((row) => {
-                const lanes = Math.max(1, ...row.bars.map((b) => b.lane + 1));
+                const key = row.areaId ?? "none";
+                const more = row.more ?? [];
+                const open = more.length > 0 && expanded.has(key);
+                const bars = open ? [...row.bars, ...more] : row.bars;
+                const lanes = Math.max(1, ...bars.map((b) => b.lane + 1));
                 return (
-                  <div key={row.areaId ?? "none"} className="flex border-t border-slate-100" style={{ minHeight: ROW_H }}>
+                  <div key={key} className="flex border-t border-slate-100" style={{ minHeight: ROW_H }}>
                     <div className="flex shrink-0 items-center pr-3 text-sm text-slate-700" style={{ width: LABEL_W }}>
-                      <span className="truncate">{row.areaName}</span>
-                      {row.hidden > 0 && <span className="ml-1 text-[11px] text-slate-400">+{row.hidden}</span>}
+                      <span className="min-w-0 truncate">{row.areaName}</span>
+                      {row.hidden > 0 && (more.length ? (
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="bare"
+                          className="ml-1 h-auto shrink-0 p-0 text-[11px]"
+                          aria-expanded={open}
+                          aria-label={open ? `Show fewer permits in ${row.areaName}` : `Show ${row.hidden} more permit${row.hidden === 1 ? "" : "s"} in ${row.areaName}`}
+                          onClick={() => toggleRow(key)}
+                        >
+                          {open ? "show less" : `+${row.hidden} more`}
+                        </Button>
+                      ) : <span className="ml-1 text-[11px] text-slate-400">+{row.hidden}</span>)}
                     </div>
                     <div className="relative flex-1" style={{ height: Math.max(ROW_H, lanes * 15 + 8) }}>
-                      {row.bars.map((b) => {
+                      {bars.map((b) => {
                         const l = pctInWindow(b.start, start, end);
                         const r = pctInWindow(b.end, start, end);
                         const label = `${b.number} · ${typeInfo(b.type).label} · ${fmtClock(b.start)}–${fmtClock(b.validTo)} · ${KIND_LABEL[b.kind]}${b.holder ? ` · ${b.holder}` : ""}`;
